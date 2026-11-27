@@ -3,6 +3,9 @@ import { isSuperAdminUser } from '@/utils/supabase/auth-roles'
 import { redirect } from 'next/navigation'
 import { DashboardHeader } from '@/components/DashboardHeader'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 // Default Admin Layout
 export default async function AdminLayout({
   children,

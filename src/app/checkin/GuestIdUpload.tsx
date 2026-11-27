@@ -46,7 +46,7 @@ const compressImage = (file: File): Promise<File> => {
             lastModified: Date.now(),
           });
           resolve(newFile);
-        }, 'image/jpeg', 0.80);
+        }, 'image/jpeg', 0.85);
       };
       img.onerror = () => resolve(file);
       img.src = event.target?.result as string;
@@ -151,58 +151,73 @@ export function GuestIdUpload({ guestIndex, onVerified }: GuestIdUploadProps) {
     setFrontPreview(URL.createObjectURL(file))
     setFrontReason('')
 
-    const fd = new FormData()
-    fd.append('image', file)
-    const result = await uploadAndVerifyFront(fd)
+    try {
+      const fd = new FormData()
+      fd.append('image', file)
+      const result = await uploadAndVerifyFront(fd)
 
-    if (result.success && result.guest_identity_id) {
-      if (result.status === 'VERIFIED' || result.status === 'MANUAL_REVIEW') {
-        const isManual = result.status === 'MANUAL_REVIEW'
-        setFrontStatus(isManual ? 'MANUAL_REVIEW' : 'VERIFIED')
-        if (isManual && result.reason) {
-          setFrontReason(result.reason)
-        }
-        setIdentityId(result.guest_identity_id)
+      if (result.success && result.guest_identity_id) {
+        if (result.status === 'VERIFIED' || result.status === 'MANUAL_REVIEW') {
+          const isManual = result.status === 'MANUAL_REVIEW'
+          setFrontStatus(isManual ? 'MANUAL_REVIEW' : 'VERIFIED')
+          if (isManual && result.reason) {
+            setFrontReason(result.reason)
+          }
+          setIdentityId(result.guest_identity_id)
 
-        // Only call onVerified if back is already DONE (edge case if back was processed before somehow, though unlikely)
-        if (backStatus === 'DONE') {
-          onVerified(result.guest_identity_id)
-        } else {
-          onVerified(null)
-        }
-
-        // Automatically upload the pending back file if it exists
-        const backFileToUpload = pendingBackFileRef.current || pendingBackFile
-        if (backFileToUpload) {
-          setBackStatus('UPLOADING')
-          const backFd = new FormData()
-          backFd.append('image', backFileToUpload)
-          backFd.append('identityId', result.guest_identity_id)
-          const backRes = await uploadBackImage(backFd)
-          if (backRes.success) {
-            setBackStatus('DONE')
-            setPendingBackFile(null)
+          // Only call onVerified if back is already DONE (edge case if back was processed before somehow, though unlikely)
+          if (backStatus === 'DONE') {
             onVerified(result.guest_identity_id)
           } else {
-            setBackStatus('FAILED')
-            setBackReason(backRes.error || 'Back image upload failed.')
-            setPendingBackFile(null)
-            pendingBackFileRef.current = null
             onVerified(null)
           }
+
+          // Automatically upload the pending back file if it exists
+          const backFileToUpload = pendingBackFileRef.current || pendingBackFile
+          if (backFileToUpload) {
+            setBackStatus('UPLOADING')
+            try {
+              const backFd = new FormData()
+              backFd.append('image', backFileToUpload)
+              backFd.append('identityId', result.guest_identity_id)
+              const backRes = await uploadBackImage(backFd)
+              if (backRes.success) {
+                setBackStatus('DONE')
+                setPendingBackFile(null)
+                pendingBackFileRef.current = null
+                onVerified(result.guest_identity_id)
+              } else {
+                setBackStatus('FAILED')
+                setBackReason(backRes.error || 'Back image upload failed.')
+                setPendingBackFile(null)
+                pendingBackFileRef.current = null
+                onVerified(null)
+              }
+            } catch (backErr: any) {
+              setBackStatus('FAILED')
+              setBackReason(backErr?.message || 'Network error scanning back ID. Please tap Retry.')
+              setPendingBackFile(null)
+              pendingBackFileRef.current = null
+              onVerified(null)
+            }
+          }
+        } else {
+          setFrontStatus('FAILED')
+          setFrontReason(
+            result.reason && result.reason.includes('format') 
+              ? result.reason 
+              : 'Image blurry or document format not recognized. Please scan a sharp, well-lit image.'
+          )
+          onVerified(null)
         }
       } else {
         setFrontStatus('FAILED')
-        setFrontReason(
-          result.reason && result.reason.includes('format') 
-            ? result.reason 
-            : 'Image blurry or document format not recognized. Please scan a sharp, well-lit image.'
-        )
+        setFrontReason(result.error || 'Verification failed. Please try again.')
         onVerified(null)
       }
-    } else {
+    } catch (err: any) {
       setFrontStatus('FAILED')
-      setFrontReason(result.error || 'Verification failed. Please try again.')
+      setFrontReason(err?.message || 'Network error while verifying ID. Please tap Retry.')
       onVerified(null)
     }
   }
@@ -223,19 +238,29 @@ export function GuestIdUpload({ guestIndex, onVerified }: GuestIdUploadProps) {
     }
 
     setBackStatus('UPLOADING')
-    const fd = new FormData()
-    fd.append('image', file)
-    fd.append('identityId', identityId)
-    const result = await uploadBackImage(fd)
+    try {
+      const fd = new FormData()
+      fd.append('image', file)
+      fd.append('identityId', identityId)
+      const result = await uploadBackImage(fd)
 
-    if (result.success) {
-      setBackStatus('DONE')
-      setPendingBackFile(null)
-      if (identityId && frontDone) onVerified(identityId)
-    } else {
+      if (result.success) {
+        setBackStatus('DONE')
+        setPendingBackFile(null)
+        pendingBackFileRef.current = null
+        if (identityId && frontDone) onVerified(identityId)
+      } else {
+        setBackStatus('FAILED')
+        setBackReason(result.error || 'Back image verification failed.')
+        setPendingBackFile(null)
+        pendingBackFileRef.current = null
+        onVerified(null)
+      }
+    } catch (err: any) {
       setBackStatus('FAILED')
-      setBackReason(result.error || 'Back image verification failed.')
+      setBackReason(err?.message || 'Network error scanning back ID. Please tap Retry.')
       setPendingBackFile(null)
+      pendingBackFileRef.current = null
       onVerified(null)
     }
   }
@@ -325,10 +350,10 @@ export function GuestIdUpload({ guestIndex, onVerified }: GuestIdUploadProps) {
                 )}
 
                 {frontStatus === 'FAILED' && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-red-600/80 p-2 gap-1">
-                    <AlertTriangle className="w-5 h-5 text-white" />
-                    <span className="text-[8px] font-bold text-white text-center leading-tight">{frontReason}</span>
-                    <button type="button" onClick={resetFront} className="mt-1 bg-white text-red-600 text-[9px] font-black px-2 py-1 rounded-full">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-red-600/85 pt-6 px-2.5 pb-2 gap-1">
+                    <AlertTriangle className="w-4 h-4 text-white shrink-0" />
+                    <span className="text-[8px] font-bold text-white text-center leading-tight line-clamp-3">{frontReason}</span>
+                    <button type="button" onClick={resetFront} className="mt-0.5 bg-white text-red-600 text-[9px] font-black px-2.5 py-0.5 rounded-full">
                       Retry
                     </button>
                   </div>
@@ -416,10 +441,10 @@ export function GuestIdUpload({ guestIndex, onVerified }: GuestIdUploadProps) {
                   </div>
                 )}
                 {backStatus === 'FAILED' && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-red-600/80 p-2 gap-1">
-                    <AlertTriangle className="w-5 h-5 text-white" />
-                    <span className="text-[8px] font-bold text-white text-center">{backReason}</span>
-                    <button type="button" onClick={resetBack} className="mt-1 bg-white text-red-600 text-[9px] font-black px-2 py-1 rounded-full">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-red-600/85 pt-6 px-2.5 pb-2 gap-1">
+                    <AlertTriangle className="w-4 h-4 text-white shrink-0" />
+                    <span className="text-[8px] font-bold text-white text-center leading-tight line-clamp-3">{backReason}</span>
+                    <button type="button" onClick={resetBack} className="mt-0.5 bg-white text-red-600 text-[9px] font-black px-2.5 py-0.5 rounded-full">
                       Retry
                     </button>
                   </div>

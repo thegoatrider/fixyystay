@@ -21,6 +21,11 @@ import PushBroadcastModal from './PushBroadcastModal'
 import PlatformGuestHubManager from './PlatformGuestHubManager'
 import QuickPurgeTool from './QuickPurgeTool'
 import PurgeAccountButton from './PurgeAccountButton'
+import FeatureAdoptionPanel from './FeatureAdoptionPanel'
+import { getAdminFeatureAdoption } from '@/lib/admin-feature-adoption'
+
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
 
 export default async function AdminDashboard() {
   const supabase = await createClient()
@@ -321,23 +326,24 @@ export default async function AdminDashboard() {
     .order('created_at', { ascending: false })
     .limit(100)
 
-  // 8. Feature Usage Metrics (SQL View Fallback to JS)
-  let leadUsageBreakdown: any[] = []
-  let checkinUsageBreakdown: any[] = []
-  
-  try {
-    const { data: leadUsage } = await supabase.from('owner_lead_usage').select('owner_id, owner_name, total_leads').order('total_leads', { ascending: false }).limit(50)
-    const { data: checkinUsage } = await supabase.from('owner_checkin_usage').select('owner_id, owner_name, total_checkins').order('total_checkins', { ascending: false }).limit(50)
-    
-    leadUsageBreakdown = leadUsage || []
-    checkinUsageBreakdown = checkinUsage || []
-  } catch (e) {
-    console.warn('Detailed usage views missing, falling back to basic fetching.')
+  // 8. Feature Usage Metrics (Live, uncached, full-owner aggregation via service-role admin client)
+  let featureAdoption = {
+    leadUsage: [] as any[],
+    checkinUsage: [] as any[],
+    totalOwners: 0,
+    activeLeadOwners: 0,
+    activeCheckinOwners: 0,
+    totalLeads: 0,
+    totalCheckins: 0,
+    unattributedCheckins: 0,
+    fetchedAt: new Date().toISOString(),
   }
 
-  // Basic counts for top-level cards (actual users vs total)
-  const leadFormOwnersCount = leadUsageBreakdown.filter(i => i.total_leads > 0).length
-  const guestFormOwnersCount = checkinUsageBreakdown.filter(i => i.total_checkins > 0).length
+  try {
+    featureAdoption = await getAdminFeatureAdoption()
+  } catch (e) {
+    console.error('Failed to load live feature adoption metrics:', e)
+  }
 
   // 9. Organizations (White-Label)
   let organizations: any[] = []
@@ -754,126 +760,8 @@ export default async function AdminDashboard() {
         </section>
       </div>
 
-      {/* SECTION 0.8: Platform Feature Adoption */}
-      <section>
-        <h2 className="text-2xl font-bold mb-4 flex items-center gap-3">
-          <div className="p-2 bg-pink-50 rounded-xl"><BarChart3 className="text-pink-600 w-6 h-6" /></div>
-          Platform Feature Adoption
-          <span className="text-sm font-normal text-gray-400 ml-2">Real-time owner engagement</span>
-        </h2>
-        
-        <div className="grid lg:grid-cols-2 gap-8">
-          {/* Lead ID Form Usage */}
-          <div className="bg-white border rounded-2xl overflow-hidden shadow-sm flex flex-col">
-            <div className="p-6 border-b bg-gray-50/50 flex justify-between items-center">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-indigo-100 rounded-lg text-indigo-600"><Users className="w-5 h-5" /></div>
-                <div>
-                  <h3 className="font-bold text-gray-900">Lead ID Form Adoption</h3>
-                  <p className="text-xs text-gray-500">{leadFormOwnersCount} unique owners active</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-black text-indigo-600">
-                  {leadUsageBreakdown.reduce((sum, item) => sum + Number(item.total_leads), 0)}
-                </p>
-                <p className="text-[10px] uppercase font-black text-gray-400 tracking-tighter">Total Leads</p>
-              </div>
-            </div>
-            
-            <div className="max-h-[300px] overflow-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-gray-50/30 text-[10px] font-black uppercase text-gray-400 tracking-widest sticky top-0 backdrop-blur-sm">
-                  <tr>
-                    <th className="px-6 py-3">Owner</th>
-                    <th className="px-6 py-3 text-center">Volume</th>
-                    <th className="px-6 py-3 text-right">Last Used</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {leadUsageBreakdown.map((item) => (
-                    <tr key={item.owner_id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col">
-                          <span className="font-bold text-gray-900">{item.owner_name}</span>
-                          <span className="text-[10px] text-blue-600 font-medium select-all">{item.owner_email}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {item.total_leads > 0 ? (
-                          <span className="px-2 py-1 bg-indigo-50 text-indigo-600 rounded-md font-black text-xs">
-                            {item.total_leads}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold text-gray-300 uppercase tracking-tighter">Never Used</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right text-xs text-gray-400">
-                        {item.last_activity ? new Date(item.last_activity).toLocaleDateString() : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Guest ID Form Usage */}
-          <div className="bg-white border rounded-2xl overflow-hidden shadow-sm flex flex-col">
-            <div className="p-6 border-b bg-gray-50/50 flex justify-between items-center">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-100 rounded-lg text-green-600"><CheckCircle className="w-5 h-5" /></div>
-                <div>
-                  <h3 className="font-bold text-gray-900">Guest ID Form Adoption</h3>
-                  <p className="text-xs text-gray-500">{guestFormOwnersCount} of {checkinUsageBreakdown.length} owners active</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-black text-green-600">
-                  {checkinUsageBreakdown.reduce((sum, item) => sum + Number(item.total_checkins), 0)}
-                </p>
-                <p className="text-[10px] uppercase font-black text-gray-400 tracking-tighter">Total Check-ins</p>
-              </div>
-            </div>
-            
-            <div className="max-h-[400px] overflow-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-gray-50/30 text-[10px] font-black uppercase text-gray-400 tracking-widest sticky top-0 backdrop-blur-sm">
-                  <tr>
-                    <th className="px-6 py-3">Owner</th>
-                    <th className="px-6 py-3 text-center">Volume</th>
-                    <th className="px-6 py-3 text-right">Last Used</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {checkinUsageBreakdown.map((item) => (
-                    <tr key={item.owner_id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col">
-                          <span className="font-bold text-gray-900">{item.owner_name}</span>
-                          <span className="text-[10px] text-green-600 font-medium select-all">{item.owner_email}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {item.total_checkins > 0 ? (
-                          <span className="px-2 py-1 bg-green-50 text-green-600 rounded-md font-black text-xs">
-                            {item.total_checkins}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold text-gray-300 uppercase tracking-tighter">Never Used</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right text-xs text-gray-400">
-                        {item.last_activity ? new Date(item.last_activity).toLocaleDateString() : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* SECTION 0.8: Platform Feature Adoption (Real-time Live Panel) */}
+      <FeatureAdoptionPanel initialData={featureAdoption} />
 
       {/* SECTION 1: Pending Approvals (Strictly Paid Properties Only) */}
       <section>

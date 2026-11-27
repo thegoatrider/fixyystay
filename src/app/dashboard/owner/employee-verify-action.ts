@@ -4,8 +4,17 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import { GoogleGenAI } from '@google/genai'
 import crypto from 'crypto'
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 const MODEL_NAME = 'gemini-2.5-flash'
+const FALLBACK_MODEL_NAME = 'gemini-2.5-flash-lite'
+const OCR_CACHE_VERSION = 'v2'
+
+function getAiClient() {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured')
+  }
+  return new GoogleGenAI({ apiKey })
+}
 
 const EMP_FRONT_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -94,11 +103,14 @@ async function saveCachedOcr(imageHash: string, ocrJson: any, docType: string): 
     const supabaseAdmin = createAdminClient()
     const { error } = await supabaseAdmin
       .from('ocr_cache')
-      .insert([{
-        image_hash: imageHash,
-        ocr_json: ocrJson,
-        document_type: docType
-      }])
+      .upsert(
+        [{
+          image_hash: imageHash,
+          ocr_json: ocrJson,
+          document_type: docType
+        }],
+        { onConflict: 'image_hash' }
+      )
 
     if (error) {
       console.error('[CACHE-DB] Error saving to OCR cache:', error)
@@ -174,26 +186,29 @@ If a field cannot be read, use empty string "".
 `
 
 // ─── Helper: Retry wrapper for Gemini API with model fallbacks to prevent failures ────────
-async function generateContentWithRetry(contents: any, maxRetries = 2) {
+async function generateContentWithRetry(contents: any, maxRetries = 3) {
+  const ai = getAiClient()
   const modelsToTry = [
-    MODEL_NAME
+    MODEL_NAME,
+    FALLBACK_MODEL_NAME
   ];
 
   let lastError: any = null;
 
   for (const model of modelsToTry) {
-    for (let i = 0; i < maxRetries; i++) {
+    const attemptsForModel = model === MODEL_NAME ? maxRetries : 2;
+    for (let i = 0; i < attemptsForModel; i++) {
       try {
-        console.log(`[GEMINI] Attempting content generation with model: ${model} (attempt ${i + 1}/${maxRetries})...`)
+        console.log(`[GEMINI] Attempting content generation with model: ${model} (attempt ${i + 1}/${attemptsForModel})...`)
         const generatePromise = ai.models.generateContent({
           ...contents,
           model: model
         });
         
-        // Timeout after 15 seconds
+        // Timeout after 25 seconds
         let timeoutId: any;
         const timeoutPromise = new Promise((_, reject) => {
-          timeoutId = setTimeout(() => reject(new Error('AI_TIMEOUT')), 15000);
+          timeoutId = setTimeout(() => reject(new Error('AI_TIMEOUT')), 25000);
         });
         
         let response: any;
@@ -213,21 +228,23 @@ async function generateContentWithRetry(contents: any, maxRetries = 2) {
         return response;
       } catch (error: any) {
         lastError = error;
-        const errMsg = error.message || String(error);
+        const errMsg = error?.message || String(error);
+        const errLower = errMsg.toLowerCase();
         console.warn(`[GEMINI] Model ${model} attempt ${i + 1} failed:`, errMsg);
 
-        const isRateLimit = errMsg.includes('429') || errMsg.includes('TooManyRequests') || errMsg.includes('Quota');
-        const isServerError = errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('Unavailable');
+        const isRateLimit = errMsg.includes('429') || errLower.includes('toomanyrequests') || errLower.includes('quota') || errLower.includes('resource_exhausted');
+        const isServerError = errMsg.includes('500') || errMsg.includes('502') || errMsg.includes('503') || errMsg.includes('504') || errLower.includes('unavailable') || errLower.includes('overloaded');
+        const isNetworkError = errLower.includes('etimedout') || errLower.includes('econnreset') || errLower.includes('fetch failed');
         const isTimeout = errMsg === 'AI_TIMEOUT';
 
-        const shouldRetry = isRateLimit || isServerError || isTimeout;
+        const shouldRetry = isRateLimit || isServerError || isNetworkError || isTimeout;
         if (!shouldRetry) {
           console.log(`[GEMINI] Non-retryable error: ${errMsg}. Proceeding to next model.`);
           break;
         }
 
-        if (i < maxRetries - 1) {
-          const delay = 1000 * Math.pow(2, i);
+        if (i < attemptsForModel - 1) {
+          const delay = 800 * Math.pow(2, i);
           console.log(`[GEMINI] Retryable error. Waiting ${delay}ms before next attempt.`);
           await new Promise(res => setTimeout(res, delay));
         }
@@ -256,11 +273,12 @@ export async function verifyEmployeeFrontId(formData: FormData) {
     const file = formData.get('image') as File
     if (!file || file.size === 0) return { success: false, error: 'No image provided.' }
 
-    // Hash file
+    // Hash file (namespaced by version + side)
     const arrayBuffer = await file.arrayBuffer()
     const fileBuffer = Buffer.from(arrayBuffer)
-    const imageHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
-    console.log(`[EMP-VERIFY-FRONT] File size: ${fileBuffer.length} bytes, SHA-256: ${imageHash}`)
+    const rawHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
+    const imageHash = `${OCR_CACHE_VERSION}:emp_front:${rawHash}`
+    console.log(`[EMP-VERIFY-FRONT] File size: ${fileBuffer.length} bytes, CacheKey: ${imageHash}`)
 
     // 1. Cache Check
     const cachedResult = await getCachedOcr(imageHash)
@@ -294,7 +312,8 @@ export async function verifyEmployeeFrontId(formData: FormData) {
               systemInstruction: SYSTEM_PROMPT,
               temperature: 0.0,
               responseMimeType: 'application/json',
-              maxOutputTokens: 1500
+              maxOutputTokens: 2048,
+              thinkingConfig: { thinkingBudget: 0 }
             }
           })
           return res?.text || '{}'
@@ -398,11 +417,12 @@ export async function uploadEmployeeBackId(formData: FormData) {
     const file = formData.get('image') as File
     if (!file || file.size === 0) return { success: false, error: 'No image provided.' }
 
-    // Hash file
+    // Hash file (namespaced by version + side)
     const arrayBuffer = await file.arrayBuffer()
     const fileBuffer = Buffer.from(arrayBuffer)
-    const imageHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
-    console.log(`[EMP-VERIFY-BACK] File size: ${fileBuffer.length} bytes, SHA-256: ${imageHash}`)
+    const rawHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
+    const imageHash = `${OCR_CACHE_VERSION}:emp_back:${rawHash}`
+    console.log(`[EMP-VERIFY-BACK] File size: ${fileBuffer.length} bytes, CacheKey: ${imageHash}`)
 
     // 1. Cache Check
     const cachedResult = await getCachedOcr(imageHash)
@@ -435,7 +455,8 @@ export async function uploadEmployeeBackId(formData: FormData) {
               systemInstruction: BACK_SYSTEM_PROMPT,
               temperature: 0.0,
               responseMimeType: 'application/json',
-              maxOutputTokens: 1500
+              maxOutputTokens: 2048,
+              thinkingConfig: { thinkingBudget: 0 }
             }
           })
           return res?.text || '{}'

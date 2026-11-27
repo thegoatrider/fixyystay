@@ -1,5 +1,6 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { backupCheckinToGoogleDrive } from '@/lib/google-drive'
 
@@ -164,6 +165,11 @@ export async function submitCheckin(formData: FormData, identityIds: string[]) {
     } catch (err) {
       console.error('[CHECKIN-GOOGLE-DRIVE-BACKUP] Sync error:', err)
     }
+
+    try {
+      revalidatePath('/dashboard/admin')
+      revalidatePath('/dashboard/owner')
+    } catch {}
 
     console.log(`[CHECKIN] Successfully completed check-in: ${insertedCheckin.id}, linked ${identityIds.length} identity record(s)`)
 
@@ -360,6 +366,11 @@ export async function saveRegisterGuests(
         console.error(`[SAVE-REGISTER-GOOGLE-BACKUP] Failed to backup check-in ${checkinId}:`, err)
       }
     }
+
+    try {
+      revalidatePath('/dashboard/admin')
+      revalidatePath('/dashboard/owner')
+    } catch {}
 
     return {
       success: true,

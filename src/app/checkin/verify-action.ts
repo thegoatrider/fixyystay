@@ -4,8 +4,17 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import { GoogleGenAI } from '@google/genai'
 import crypto from 'crypto'
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
 const MODEL_NAME = 'gemini-2.5-flash'
+const FALLBACK_MODEL_NAME = 'gemini-2.5-flash-lite'
+const OCR_CACHE_VERSION = 'v2'
+
+function getAiClient() {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured')
+  }
+  return new GoogleGenAI({ apiKey })
+}
 
 const FRONT_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -136,11 +145,14 @@ async function saveCachedOcr(imageHash: string, ocrJson: any, docType: string): 
     const supabaseAdmin = createAdminClient()
     const { error } = await supabaseAdmin
       .from('ocr_cache')
-      .insert([{
-        image_hash: imageHash,
-        ocr_json: ocrJson,
-        document_type: docType
-      }])
+      .upsert(
+        [{
+          image_hash: imageHash,
+          ocr_json: ocrJson,
+          document_type: docType
+        }],
+        { onConflict: 'image_hash' }
+      )
 
     if (error) {
       console.error('[CACHE-DB] Error saving to OCR cache:', error)
@@ -172,9 +184,9 @@ REJECT the image (set is_government_id: false) if it is any of the following:
 - Anything that does not look like an official government-issued photo ID.
 
 STEP 2 — EXTRACTION (only if STEP 1 passes):
-If and only if the image IS a government ID, extract the following fields using these strict rules:
+If and only if the image IS a government ID, extract the following fields using these strict rules (if the card is rotated 90°, 180°, or 270°, mentally orient it upright before reading every digit and letter):
 - full_name: Extract the full name of the person. Do not miss it.
-- id_number: Extract the unique ID number. If it is a masked Aadhaar card (e.g. showing 'xxxx xxxx 1234' or 'XXXX-XXXX-5678'), extract it exactly as printed. If the number is partially blacked out or masked, extract the visible last 4 digits (e.g., 'XXXX-XXXX-1234' or '1234'). If it cannot be read at all, return null.
+- id_number: Extract the unique ID number. For Aadhaar cards, extract ONLY the 12-digit Aadhaar number (printed in 3 groups of 4 digits, e.g. '5929 8722 3922'). NEVER extract the 16-digit VID (Virtual ID labeled 'VID : XXXX XXXX XXXX XXXX'), enrolment number, mobile number, or PIN code as id_number. If it is a masked Aadhaar card (e.g. showing 'xxxx xxxx 1234' or 'XXXX-XXXX-5678'), extract it exactly as printed. If the number is partially blacked out or masked, extract the visible last 4 digits (e.g., 'XXXX-XXXX-1234' or '1234'). If it cannot be read at all, return null.
 - date_of_birth: Extract the date of birth (DOB) or year of birth (YOB) (e.g. 'DD/MM/YYYY' or 'YYYY').
 - address: Extract the full address if present (this is usually on the back side of the card). Look for labels like 'Address', 'S/O', 'D/O', 'W/O', 'C/O'.
 - gender: Extract the gender (Male/Female/Transgender). Look for labels like 'Gender', 'Sex', 'MALE', 'FEMALE', 'M/F', or symbols.
@@ -216,6 +228,7 @@ const SYSTEM_PROMPT = OCR_PROMPT
 const BACK_SYSTEM_PROMPT = `
 You are an expert Government ID verification OCR system.
 Analyze the back side of the provided Indian or International Government ID image (e.g. Aadhaar back with address/QR code, Driving Licence back with validity/address, Voter ID back with address, or Passport page).
+If the image is rotated 90°, 180°, or 270°, mentally orient it upright before reading all text and digits carefully.
 Extract the information strictly in JSON format.
 
 ABSOLUTE RULES:
@@ -223,12 +236,16 @@ ABSOLUTE RULES:
 2. If the image is NOT a government ID (for example: a restaurant menu, food photo, recipe, bill, invoice, receipt, selfie, meme, random photograph, furniture, animal, or general non-ID document), you MUST set "is_government_id": false.
 3. If "is_government_id" is false, provide a clear "rejection_reason" explaining what the image actually is (e.g. "This appears to be a restaurant menu/receipt, not the back of a government ID.").
 4. Identify "id_type": "Aadhaar" | "PAN" | "Passport" | "Voter ID" | "Driving Licence" | "UNKNOWN".
-5. Extract "address": the complete residential address printed on the back. If no address exists, use "".
-6. Extract "id_number": if an ID number (like a 12-digit Aadhaar number or DL number) is printed on the back.
+5. Extract "address": the complete residential address printed on the back in English (or transliterated if only regional script). If no address exists, use "".
+6. Extract "id_number": ONLY if the primary document ID number is clearly printed and legible on the back side:
+   - For Aadhaar back: extract ONLY the 12-digit Aadhaar number (3 groups of 4 digits, or masked like 'XXXX XXXX 1234').
+   - NEVER put a 16-digit VID (Virtual ID labeled 'VID : ...'), a 6-digit postal PIN code, the UIDAI helpline ('1947'), a phone number, or an enrolment/serial number into "id_number".
+   - If NO primary ID number is printed on the back side or the digits are obscured/unreadable, return "" (empty string). Do NOT guess or fabricate digits.
 7. Guidelines for digital and physical cards:
    - Cropped digital cards, screenshots from official apps (DigiLocker, mAadhaar) are completely valid (set is_government_id: true).
    - Laminated physical cards photographed under ambient light are completely valid.
    - For passports, visa stickers, immigration stamps, or back pages are valid travel documents (set is_government_id: true). If no residential address is present on the passport page, return "" for address.
+8. Keep "raw_ocr_text_back" concise (English key text only: address + ID number if present, max 250 characters — do NOT copy long bilingual UIDAI disclaimers).
 
 Return STRICTLY this JSON structure and nothing else (no markdown fences, just raw JSON):
 {
@@ -294,26 +311,29 @@ async function uploadToStorage(file: File, folder: string): Promise<string | nul
 }
 
 // ─── Helper: Retry wrapper for Gemini API with model fallbacks to prevent failures ────────
-async function generateContentWithRetry(contents: any, maxRetries = 2) {
+async function generateContentWithRetry(contents: any, maxRetries = 3) {
+  const ai = getAiClient()
   const modelsToTry = [
-    MODEL_NAME
+    MODEL_NAME,
+    FALLBACK_MODEL_NAME
   ];
 
   let lastError: any = null;
 
   for (const model of modelsToTry) {
-    for (let i = 0; i < maxRetries; i++) {
+    const attemptsForModel = model === MODEL_NAME ? maxRetries : 2;
+    for (let i = 0; i < attemptsForModel; i++) {
       try {
-        console.log(`[GEMINI] Attempting content generation with model: ${model} (attempt ${i + 1}/${maxRetries})...`)
+        console.log(`[GEMINI] Attempting content generation with model: ${model} (attempt ${i + 1}/${attemptsForModel})...`)
         const generatePromise = ai.models.generateContent({
           ...contents,
           model: model
         });
         
-        // Timeout after 15 seconds
+        // Timeout after 25 seconds
         let timeoutId: any;
         const timeoutPromise = new Promise((_, reject) => {
-          timeoutId = setTimeout(() => reject(new Error('AI_TIMEOUT')), 15000);
+          timeoutId = setTimeout(() => reject(new Error('AI_TIMEOUT')), 25000);
         });
         
         let response: any;
@@ -334,23 +354,25 @@ async function generateContentWithRetry(contents: any, maxRetries = 2) {
         return response;
       } catch (error: any) {
         lastError = error;
-        const errMsg = error.message || String(error);
+        const errMsg = error?.message || String(error);
+        const errLower = errMsg.toLowerCase();
         console.warn(`[GEMINI] Model ${model} attempt ${i + 1} failed:`, errMsg);
 
         // Determine if we should retry this error
-        const isRateLimit = errMsg.includes('429') || errMsg.includes('TooManyRequests') || errMsg.includes('Quota');
-        const isServerError = errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('Unavailable');
+        const isRateLimit = errMsg.includes('429') || errLower.includes('toomanyrequests') || errLower.includes('quota') || errLower.includes('resource_exhausted');
+        const isServerError = errMsg.includes('500') || errMsg.includes('502') || errMsg.includes('503') || errMsg.includes('504') || errLower.includes('unavailable') || errLower.includes('overloaded');
+        const isNetworkError = errLower.includes('etimedout') || errLower.includes('econnreset') || errLower.includes('fetch failed');
         const isTimeout = errMsg === 'AI_TIMEOUT';
 
-        const shouldRetry = isRateLimit || isServerError || isTimeout;
+        const shouldRetry = isRateLimit || isServerError || isNetworkError || isTimeout;
         if (!shouldRetry) {
           console.log(`[GEMINI] Non-retryable error: ${errMsg}. Proceeding to next model.`);
           break;
         }
 
-        // If it's a rate limit or server error, wait with exponential backoff
-        if (i < maxRetries - 1) {
-          const delay = 1000 * Math.pow(2, i);
+        // Wait with exponential backoff before retrying
+        if (i < attemptsForModel - 1) {
+          const delay = 800 * Math.pow(2, i);
           console.log(`[GEMINI] Retryable error. Waiting ${delay}ms before next attempt.`);
           await new Promise(res => setTimeout(res, delay));
         }
@@ -361,6 +383,120 @@ async function generateContentWithRetry(contents: any, maxRetries = 2) {
   throw lastError || new Error('All Gemini models failed');
 }
 
+// ─── Helper: Sanitize extracted ID number for reliable front/back comparison ───
+function extractComparableIdDigits(rawNum: string | null | undefined, docType: string): { digits: string; isFullAadhaar: boolean } | null {
+  if (!rawNum) return null
+  const cleaned = cleanFieldValue(rawNum).trim().replace(/[\s-]/g, '')
+  if (!cleaned || cleaned.toUpperCase() === 'PENDING_REVIEW') return null
+
+  const digits = cleaned.replace(/\D/g, '')
+  if (!digits) return null
+
+  if (docType === 'AADHAAR') {
+    // Reject non-Aadhaar numbers commonly printed on Aadhaar cards:
+    // - 16-digit VID (Virtual ID)
+    // - 6-digit postal PIN code
+    // - 4-digit UIDAI helpline 1947
+    // - 10-digit phone numbers / 14-digit enrolment IDs
+    if (digits.length === 16) return null
+    if (digits.length === 6 || digits.length === 10 || digits.length === 14) return null
+    if (digits === '1947') return null
+
+    if (digits.length === 12) {
+      return { digits, isFullAadhaar: true }
+    }
+    // Masked Aadhaar (e.g. XXXX-XXXX-1234 or last 4 digits)
+    const isMasked = /^[xX*\d]{12}$/.test(cleaned) && /[xX*]/.test(cleaned) && digits.length >= 4
+    if (isMasked || digits.length === 4) {
+      return { digits: digits.slice(-4), isFullAadhaar: false }
+    }
+    return null
+  }
+
+  return { digits, isFullAadhaar: false }
+}
+
+// ─── Helper: 1-shot side-by-side verification ONLY when single-image OCR numbers disagree ───
+async function verifyFrontBackPairMatch(
+  frontImageUrl: string,
+  backFileBuffer: Buffer,
+  backMimeType: string,
+  docType: string
+): Promise<{
+  checked: boolean
+  numbersMatch: boolean
+  backHasIdNumber: boolean
+  verifiedFrontNumber: string
+  verifiedBackNumber: string
+  reason: string
+}> {
+  try {
+    const frontRes = await fetch(frontImageUrl, { cache: 'no-store' })
+    if (!frontRes.ok) {
+      return { checked: false, numbersMatch: false, backHasIdNumber: true, verifiedFrontNumber: '', verifiedBackNumber: '', reason: 'Could not load front image for comparison.' }
+    }
+    const frontBuffer = Buffer.from(await frontRes.arrayBuffer())
+    const frontMime = frontRes.headers.get('content-type') || 'image/jpeg'
+
+    const pairPrompt = `
+You are a strict Government ID verification engine comparing TWO images:
+- Image 1 is the FRONT side of a ${docType} government ID.
+- Image 2 is the BACK side of a government ID.
+
+Carefully inspect BOTH images (mentally rotate 90°, 180°, or 270° if sideways/upside-down) and read the primary ID number on each side digit-by-digit.
+
+CRITICAL RULES:
+1. For Aadhaar cards: read ONLY the 12-digit Aadhaar number (3 groups of 4 digits, or masked XXXX XXXX 1234).
+   STRICTLY IGNORE the 16-digit VID (labeled 'VID : ...'), 6-digit PIN codes, UIDAI helpline '1947', phone numbers, and enrolment numbers.
+2. If the BACK side (Image 2) does NOT have a primary ID number printed on it (or it is completely absent/obscured), set "back_has_id_number": false and "back_id_number": "".
+3. If BOTH sides show an ID number, compare every visible digit carefully (accounting for masked XXXX prefixes). Set "numbers_match": true ONLY IF they are genuinely the EXACT same ID number. If even one visible digit is genuinely different on the two physical cards, set "numbers_match": false.
+
+Return ONLY valid JSON:
+{
+  "front_id_number": "exact number from Image 1 or empty string",
+  "back_id_number": "exact number from Image 2 or empty string",
+  "back_has_id_number": boolean,
+  "numbers_match": boolean,
+  "reason": "brief explanation"
+}
+`
+
+    const response = await generateContentWithRetry({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: 'Image 1 (Front Side):' },
+            { inlineData: { data: frontBuffer.toString('base64'), mimeType: frontMime } },
+            { text: 'Image 2 (Back Side):' },
+            { inlineData: { data: backFileBuffer.toString('base64'), mimeType: backMimeType || 'image/jpeg' } }
+          ]
+        }
+      ],
+      config: {
+        systemInstruction: pairPrompt,
+        temperature: 0.0,
+        responseMimeType: 'application/json',
+        maxOutputTokens: 1024,
+        thinkingConfig: { thinkingBudget: 0 }
+      }
+    }, 2)
+
+    const parsed = safeJsonParse(response?.text || '{}')
+    return {
+      checked: true,
+      numbersMatch: parsed?.numbers_match === true,
+      backHasIdNumber: parsed?.back_has_id_number !== false,
+      verifiedFrontNumber: cleanFieldValue(parsed?.front_id_number),
+      verifiedBackNumber: cleanFieldValue(parsed?.back_id_number),
+      reason: parsed?.reason || ''
+    }
+  } catch (err: any) {
+    console.warn('[VERIFY-PAIR] Side-by-side cross-check failed:', err?.message || err)
+    return { checked: false, numbersMatch: false, backHasIdNumber: true, verifiedFrontNumber: '', verifiedBackNumber: '', reason: 'Cross-check unavailable' }
+  }
+}
+
 // ─── Action 1: Upload FRONT ID → run OCR → create guest_identity record ────────
 export async function uploadAndVerifyFront(formData: FormData) {
   console.log('[VERIFY-FRONT] Starting front ID verification...')
@@ -369,11 +505,12 @@ export async function uploadAndVerifyFront(formData: FormData) {
     const file = formData.get('image') as File
     if (!file || file.size === 0) return { success: false, error: 'No image provided.' }
 
-    // Calculate SHA-256 hash of image file
+    // Calculate SHA-256 hash of image file (namespaced by version + side to prevent cache collisions)
     const arrayBuffer = await file.arrayBuffer()
     const fileBuffer = Buffer.from(arrayBuffer)
-    const imageHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
-    console.log(`[VERIFY-FRONT] File size: ${fileBuffer.length} bytes, SHA-256: ${imageHash}`)
+    const rawHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
+    const imageHash = `${OCR_CACHE_VERSION}:front:${rawHash}`
+    console.log(`[VERIFY-FRONT] File size: ${fileBuffer.length} bytes, CacheKey: ${imageHash}`)
 
     // 1. Check persistent cache
     const cachedResult = await getCachedOcr(imageHash)
@@ -410,7 +547,8 @@ export async function uploadAndVerifyFront(formData: FormData) {
               systemInstruction: SYSTEM_PROMPT,
               temperature: 0.0,
               responseMimeType: 'application/json',
-              maxOutputTokens: 1500
+              maxOutputTokens: 2048,
+              thinkingConfig: { thinkingBudget: 0 }
             }
           });
           return response?.text || '{}';
@@ -730,11 +868,12 @@ export async function uploadBackImage(formData: FormData) {
     if (!file || file.size === 0) return { success: false, error: 'No image provided.' }
     if (!identityId) return { success: false, error: 'No identity ID provided.' }
 
-    // Calculate SHA-256 hash of back image file
+    // Calculate SHA-256 hash of back image file (namespaced by version + side to prevent cache collisions)
     const arrayBuffer = await file.arrayBuffer()
     const fileBuffer = Buffer.from(arrayBuffer)
-    const imageHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
-    console.log(`[VERIFY-BACK] File size: ${fileBuffer.length} bytes, SHA-256: ${imageHash}`)
+    const rawHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
+    const imageHash = `${OCR_CACHE_VERSION}:back:${rawHash}`
+    console.log(`[VERIFY-BACK] File size: ${fileBuffer.length} bytes, CacheKey: ${imageHash}`)
 
     // 1. Check persistent cache
     const cachedResult = await getCachedOcr(imageHash)
@@ -746,6 +885,7 @@ export async function uploadBackImage(formData: FormData) {
     let result: any = null
     let aiResponseText = '{}'
     let aiUnavailableError = ''
+    let aiErrorType: 'TIMEOUT' | 'RATE_LIMIT' | 'OTHER' | null = null
     let isFromCache = false
 
     if (cachedResult) {
@@ -771,7 +911,8 @@ export async function uploadBackImage(formData: FormData) {
               systemInstruction: BACK_SYSTEM_PROMPT,
               temperature: 0.0,
               responseMimeType: 'application/json',
-              maxOutputTokens: 1500
+              maxOutputTokens: 2048,
+              thinkingConfig: { thinkingBudget: 0 }
             }
           });
           return response?.text || '{}';
@@ -786,20 +927,27 @@ export async function uploadBackImage(formData: FormData) {
       try {
         aiResponseText = await activePromise
       } catch (aiError: any) {
-        console.error('[VERIFY-BACK] AI call failed:', aiError)
-        if (aiError.message === 'AI_TIMEOUT') {
-          aiUnavailableError = 'Back side scanning timed out. Please try again with a clearer image.'
+        const errMsg = aiError?.message || String(aiError)
+        const errLower = errMsg.toLowerCase()
+        console.error('[VERIFY-BACK] AI call failed:', errMsg)
+        if (errMsg === 'AI_TIMEOUT') {
+          aiErrorType = 'TIMEOUT'
+          aiUnavailableError = 'Back side scanning timed out. Please tap Retry to scan again.'
+        } else if (errMsg.includes('429') || errLower.includes('quota') || errLower.includes('resource_exhausted') || errLower.includes('toomanyrequests')) {
+          aiErrorType = 'RATE_LIMIT'
+          aiUnavailableError = 'ID verification service is momentarily busy. Please wait a few seconds and tap Retry.'
         } else {
-          aiUnavailableError = `AI Error: ${aiError.message || String(aiError)}`
+          aiErrorType = 'OTHER'
+          aiUnavailableError = 'Could not reach ID verification service. Please tap Retry.'
         }
       }
     }
 
     if (aiUnavailableError) {
-      console.error('[VERIFY-BACK] AI call failed:', aiUnavailableError)
+      console.error(`[VERIFY-BACK] AI call failed (${aiErrorType}):`, aiUnavailableError)
       return {
         success: false,
-        error: 'Scanning back side timed out. Please upload a clear, well-lit photo of the back side.'
+        error: aiUnavailableError
       }
     }
 
@@ -808,6 +956,7 @@ export async function uploadBackImage(formData: FormData) {
       try {
         result = safeJsonParse(aiResponseText)
       } catch (fallbackErr) {
+        console.error('[VERIFY-BACK] JSON parse failed. Raw preview:', aiResponseText?.slice(0, 300))
         parseFailed = true
       }
 
@@ -817,17 +966,12 @@ export async function uploadBackImage(formData: FormData) {
           error: 'Could not read back side of ID. Please ensure the image is clear and well-lit.'
         }
       }
-
-      // Cache it only if valid government ID
-      if (result && result.is_government_id === true) {
-        await saveCachedOcr(imageHash, result, result.id_type || 'UNKNOWN')
-      }
     }
 
     const supabaseAdmin = createAdminClient()
     const { data: existingRecord, error: fetchError } = await supabaseAdmin
       .from('guest_identity')
-      .select('id, document_type, document_number, date_of_birth, address, is_verified, verification_status')
+      .select('id, document_type, document_number, document_image_url, date_of_birth, address, is_verified, verification_status')
       .eq('id', identityId)
       .single()
 
@@ -854,24 +998,71 @@ export async function uploadBackImage(formData: FormData) {
       }
     }
 
-    // 3. Document number match (for Aadhaar, etc.)
+    // 3. Document number match (for Aadhaar, etc.) — strictly enforced, with VID/PIN filtering and side-by-side OCR discrepancy cross-check
+    const effectiveDocType = frontIdType !== 'UNKNOWN' ? frontIdType : backIdType
     const backIdNumber = cleanFieldValue(result.id_number || result.idNumber || result.document_number || result.documentNumber)
-    if (backIdNumber && existingRecord.document_number) {
-      const cleanBackNum = backIdNumber.trim().replace(/[\s-]/g, '')
-      const cleanFrontNum = existingRecord.document_number.trim().replace(/[\s-]/g, '')
-      
-      const getDigitsOnly = (s: string) => s.replace(/\D/g, '')
-      const digitsBack = getDigitsOnly(cleanBackNum)
-      const digitsFront = getDigitsOnly(cleanFrontNum)
+    const comparableBack = extractComparableIdDigits(backIdNumber, effectiveDocType)
+    const comparableFront = extractComparableIdDigits(existingRecord.document_number, effectiveDocType)
+    let reconciledFrontNumber: string | null = null
 
-      if (digitsBack && digitsFront) {
-        if (digitsBack.length === 12 && digitsFront.length === 12 && digitsBack !== digitsFront) {
-          return { success: false, error: 'Aadhaar number on back side does not match front side.' }
+    if (comparableBack && comparableFront && !isPassport) {
+      const digitsBack = comparableBack.digits
+      const digitsFront = comparableFront.digits
+
+      const isFullAadhaarMismatch =
+        comparableBack.isFullAadhaar &&
+        comparableFront.isFullAadhaar &&
+        digitsBack !== digitsFront
+
+      const last4Back = digitsBack.slice(-4)
+      const last4Front = digitsFront.slice(-4)
+      const isLast4Mismatch =
+        last4Back.length === 4 &&
+        last4Front.length === 4 &&
+        last4Back !== last4Front
+
+      if (isFullAadhaarMismatch || isLast4Mismatch) {
+        console.warn(`[VERIFY-BACK] Single-pass ID number discrepancy detected (front="${existingRecord.document_number}", back="${backIdNumber}"). Running side-by-side verification...`)
+
+        let pairVerifiedMatch = false
+        if (existingRecord.document_image_url) {
+          const pairCheck = await verifyFrontBackPairMatch(
+            existingRecord.document_image_url,
+            fileBuffer,
+            file.type || 'image/jpeg',
+            effectiveDocType || 'GOVERNMENT_ID'
+          )
+          console.log('[VERIFY-BACK] Side-by-side pair check result:', JSON.stringify(pairCheck))
+
+          if (pairCheck.checked) {
+            if (!pairCheck.backHasIdNumber) {
+              // Back side did not actually contain a primary ID number (single-pass misread VID/PIN/noise)
+              pairVerifiedMatch = true
+            } else if (pairCheck.numbersMatch) {
+              // Confirm both re-read numbers are actually consistent with each other
+              const reFront = extractComparableIdDigits(pairCheck.verifiedFrontNumber, effectiveDocType)
+              const reBack = extractComparableIdDigits(pairCheck.verifiedBackNumber, effectiveDocType)
+              const reDigitsMatch =
+                reFront && reBack
+                  ? (reFront.isFullAadhaar && reBack.isFullAadhaar
+                      ? reFront.digits === reBack.digits
+                      : reFront.digits.slice(-4) === reBack.digits.slice(-4))
+                  : true
+
+              if (reDigitsMatch) {
+                pairVerifiedMatch = true
+                if (pairCheck.verifiedFrontNumber) {
+                  reconciledFrontNumber = pairCheck.verifiedFrontNumber
+                }
+              }
+            }
+          }
         }
-        
-        const last4Back = digitsBack.slice(-4)
-        const last4Front = digitsFront.slice(-4)
-        if (last4Back.length === 4 && last4Front.length === 4 && last4Back !== last4Front && !isPassport) {
+
+        if (!pairVerifiedMatch) {
+          if (isFullAadhaarMismatch || effectiveDocType === 'AADHAAR') {
+            return { success: false, error: 'Aadhaar number on back side does not match front side.' }
+          }
           return { success: false, error: 'Document number on back side does not match front side.' }
         }
       }
@@ -896,12 +1087,23 @@ export async function uploadBackImage(formData: FormData) {
       }
     }
 
+    // Cache only AFTER all validations pass so corrupt/incomplete OCR results never poison ocr_cache
+    if (!isFromCache && result && result.is_government_id === true) {
+      const sanitizedCacheResult = reconciledFrontNumber
+        ? { ...result, id_number: reconciledFrontNumber }
+        : result
+      await saveCachedOcr(imageHash, sanitizedCacheResult, result.id_type || 'UNKNOWN')
+    }
+
     const updates: any = { 
       back_image_url: backUrl,
       address: address || existingRecord.address,
       raw_ocr_text_back: aiResponseText,
       verification_status: 'VERIFIED',
       is_verified: true
+    }
+    if (reconciledFrontNumber) {
+      updates.document_number = reconciledFrontNumber
     }
 
     const { error } = await supabaseAdmin
@@ -938,8 +1140,9 @@ export async function verifyRegisterOCR(formData: FormData) {
     // Calculate SHA-256 hash of register image file
     const arrayBuffer = await file.arrayBuffer()
     const fileBuffer = Buffer.from(arrayBuffer)
-    const imageHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
-    console.log(`[VERIFY-REGISTER-OCR] File size: ${fileBuffer.length} bytes, SHA-256: ${imageHash}`)
+    const rawHash = crypto.createHash('sha256').update(fileBuffer).digest('hex')
+    const imageHash = `${OCR_CACHE_VERSION}:register:${rawHash}`
+    console.log(`[VERIFY-REGISTER-OCR] File size: ${fileBuffer.length} bytes, CacheKey: ${imageHash}`)
 
     // 1. Check persistent cache
     const cachedResult = await getCachedOcr(imageHash)
@@ -992,7 +1195,8 @@ export async function verifyRegisterOCR(formData: FormData) {
               systemInstruction: prompt,
               temperature: 0.0,
               responseMimeType: 'application/json',
-              maxOutputTokens: 1500
+              maxOutputTokens: 2048,
+              thinkingConfig: { thinkingBudget: 0 }
             }
           });
           return response?.text || '{}';
