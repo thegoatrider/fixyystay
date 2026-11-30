@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { createBrowserClient } from '@supabase/ssr';
 import { UploadCloud, CheckCircle2, AlertTriangle, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useAppRouter } from '@/components/navigation/NavigationProvider';
 
 export default function LeadsImportPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -14,7 +14,7 @@ export default function LeadsImportPage() {
   const [duplicateCount, setDuplicateCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const router = useRouter();
+  const router = useAppRouter();
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

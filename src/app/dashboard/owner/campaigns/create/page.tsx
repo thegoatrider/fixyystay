@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Rocket, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useAppRouter } from '@/components/navigation/NavigationProvider';
 
 export default function CreateCampaignPage() {
   const [templates, setTemplates] = useState<any[]>([]);
@@ -16,7 +16,7 @@ export default function CreateCampaignPage() {
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const router = useRouter();
+  const router = useAppRouter();
 
   useEffect(() => {
     const supabase = createClient();

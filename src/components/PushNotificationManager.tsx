@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useRouter } from 'next/navigation'
+import { useAppRouter } from '@/components/navigation/NavigationProvider'
 
 export default function PushNotificationManager() {
-  const router = useRouter()
+  const router = useAppRouter()
   const initialized = useRef(false)
 
   useEffect(() => {

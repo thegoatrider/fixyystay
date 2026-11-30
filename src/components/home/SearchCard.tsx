@@ -1,18 +1,19 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Calendar as CalendarIcon, Users, Search, X } from 'lucide-react';
+import { MapPin, Calendar as CalendarIcon, Users, Search, X, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { DateRange } from 'react-day-picker';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
+import { useAppRouter, useNavigationFeedback } from '@/components/navigation/NavigationProvider';
 
 
 
 export function SearchCard() {
-  const router = useRouter();
+  const router = useAppRouter();
+  const { isNavigating } = useNavigationFeedback();
   const [isHovered, setIsHovered] = useState(false);
   const [range, setRange] = useState<DateRange | undefined>({ from: undefined, to: undefined });
   const [guests, setGuests] = useState('2');
@@ -205,12 +206,17 @@ export function SearchCard() {
         {/* Search Button */}
         <motion.button 
           onClick={handleSearch}
+          disabled={isNavigating}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="w-full md:w-auto mt-4 md:mt-0 bg-blue-600 hover:bg-blue-700 text-white p-4 md:px-8 rounded-2xl md:rounded-full font-bold text-lg flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition-colors"
+          className="w-full md:w-auto mt-4 md:mt-0 bg-blue-600 hover:bg-blue-700 disabled:opacity-80 text-white p-4 md:px-8 rounded-2xl md:rounded-full font-bold text-lg flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition-colors"
         >
-          <Search className="w-5 h-5" />
-          <span className="md:hidden">Search</span>
+          {isNavigating ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : (
+            <Search className="w-5 h-5" />
+          )}
+          <span className="md:hidden">{isNavigating ? 'Searching...' : 'Search'}</span>
         </motion.button>
       </div>
 

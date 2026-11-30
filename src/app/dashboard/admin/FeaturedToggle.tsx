@@ -26,7 +26,7 @@ export default function FeaturedToggle({
       disabled={isPending}
       title={featured ? 'Remove from featured' : 'Mark as featured'}
       className={[
-        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all',
+        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all whitespace-nowrap shrink-0',
         featured
           ? 'bg-yellow-50 text-yellow-600 border-yellow-200 hover:bg-yellow-100'
           : 'bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100 hover:text-gray-600',

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Home, MessageSquare, Users, Wallet, User, Zap, Megaphone, QrCode, CreditCard } from 'lucide-react'
 import { useDashboardData } from '@/hooks/useDashboardData'
 import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton'
+import { Skeleton } from '@/components/ui/skeleton'
 import { PropertyCard } from '@/components/PropertyCard'
 import WalletSection from '@/components/WalletSection'
 import AddLeadTile from './AddLeadTile'
@@ -25,7 +26,15 @@ const InfluencerRequestsInbox = dynamic(() => import('./InfluencerRequestsInbox'
 const EmployeeSection = dynamic(() => import('./EmployeeSection'), { loading: () => <DashboardSkeleton /> })
 const MarketingSection = dynamic(() => import('./MarketingSection'), { loading: () => <DashboardSkeleton /> })
 const GuestHubSection = dynamic(() => import('./GuestHubSection'), { loading: () => <DashboardSkeleton /> })
-const CreatePropertyForm = dynamic(() => import('./CreatePropertyForm'), { loading: () => <div className="p-4 bg-white rounded-xl border text-sm text-gray-400">Loading property form...</div> })
+const CreatePropertyForm = dynamic(() => import('./CreatePropertyForm'), {
+  loading: () => (
+    <div className="p-5 bg-white rounded-2xl border border-gray-100 shadow-sm space-y-3" role="status" aria-busy="true">
+      <Skeleton className="h-5 w-44 rounded-lg" />
+      <Skeleton className="h-10 w-full rounded-xl" />
+      <Skeleton className="h-10 w-36 rounded-xl" />
+    </div>
+  ),
+})
 
 export default function OwnerDashboardClient({ 
   userId, 

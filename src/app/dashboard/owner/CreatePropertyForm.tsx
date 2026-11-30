@@ -11,7 +11,7 @@ import { createProperty } from './actions'
 import { uploadPropertyImage } from '@/app/actions/property'
 import { createPropertySubscriptionOrder, verifyPropertyPayment } from '@/app/pricing/business/actions'
 import { calculateMonthlyFee } from '@/lib/pricing'
-import { useRouter } from 'next/navigation'
+import { useAppRouter } from '@/components/navigation/NavigationProvider'
 import { CollapsibleTile } from '@/components/CollapsibleTile'
 import { PlusCircle, MapPin, Loader2, CheckCircle2, ShieldCheck, CreditCard, AlertTriangle, ArrowRight } from 'lucide-react'
 import { INDIAN_STATES_AND_CITIES } from '@/lib/india-locations'
@@ -34,7 +34,7 @@ export default function CreatePropertyForm({ initialPhone }: { initialPhone?: st
   const [detectedLocation, setDetectedLocation] = useState<string | null>(null)
   const [availableAreas, setAvailableAreas] = useState<string[]>([])
   const [selectedArea, setSelectedArea] = useState('')
-  const router = useRouter()
+  const router = useAppRouter()
 
   const DURATION_OPTIONS = [
     { months: 1, label: '1 Month' },

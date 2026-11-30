@@ -24,9 +24,9 @@ export default async function AdminLayout({
   const role = 'admin'
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col">
+    <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col overflow-x-clip">
       <DashboardHeader userEmail={user.email} userRole={role} />
-      <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 md:p-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:p-6 md:p-8 min-w-0">
         {children}
       </main>
     </div>

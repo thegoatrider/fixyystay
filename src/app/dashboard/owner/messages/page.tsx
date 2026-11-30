@@ -7,6 +7,7 @@ import { getMessages, sendMessage, markAsRead } from '@/app/dashboard/messages/a
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Send, ShieldAlert, AlertCircle, Paperclip, Loader2, X, FileText } from 'lucide-react'
+import { InboxChatSkeleton } from '@/components/skeletons/InboxChatSkeleton'
 
 export default function OwnerMessagesPage() {
   const [messages, setMessages] = useState<any[]>([])
@@ -129,7 +130,11 @@ export default function OwnerMessagesPage() {
   }
 
   if (isLoading) {
-    return <div className="p-8 text-center text-gray-500">Loading messages...</div>
+    return (
+      <div className="mt-6">
+        <InboxChatSkeleton />
+      </div>
+    )
   }
 
   return (

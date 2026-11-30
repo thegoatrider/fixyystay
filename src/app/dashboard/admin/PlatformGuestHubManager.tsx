@@ -138,31 +138,31 @@ export default function PlatformGuestHubManager() {
   )
 
   return (
-    <div className="bg-white rounded-3xl border border-blue-100 p-6 md:p-8 shadow-sm space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
-            <QrCode className="w-6 h-6" />
+    <div className="bg-white rounded-2xl sm:rounded-3xl border border-blue-100 p-4 sm:p-6 md:p-8 shadow-sm space-y-5 sm:space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4 sm:pb-5">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shrink-0">
+            <QrCode className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-black text-gray-900">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg sm:text-2xl font-black text-gray-900 leading-tight">
                 {productName} · Platform Back End
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black">
+              <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] sm:text-xs font-black shrink-0">
                 ₹{pricePerRoom}/room/mo
               </span>
             </div>
-            <p className="text-xs text-gray-500 font-medium">
+            <p className="text-xs text-gray-500 font-medium mt-0.5 leading-relaxed">
               Onboard hotels, pause/resume access, open any hotel&apos;s back end, and manage subscriptions
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 w-full md:w-auto shrink-0">
           <button
             onClick={() => setTab('hotels')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition ${
+            className={`px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-black transition text-center justify-center flex items-center cursor-pointer ${
               tab === 'hotels'
                 ? 'bg-blue-600 text-white shadow'
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -172,23 +172,23 @@ export default function PlatformGuestHubManager() {
           </button>
           <button
             onClick={() => setTab('onboard')}
-            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1 transition ${
+            className={`px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition cursor-pointer ${
               tab === 'onboard'
                 ? 'bg-blue-600 text-white shadow'
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            <Plus className="w-3.5 h-3.5" /> Onboard a Hotel
+            <Plus className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Onboard</span><span className="hidden sm:inline">&nbsp;a Hotel</span>
           </button>
           <button
             onClick={() => setTab('settings')}
-            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1 transition ${
+            className={`px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition cursor-pointer ${
               tab === 'settings'
                 ? 'bg-blue-600 text-white shadow'
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            <Settings className="w-3.5 h-3.5" /> Settings
+            <Settings className="w-3.5 h-3.5 shrink-0" /> Settings
           </button>
         </div>
       </div>
@@ -237,12 +237,12 @@ export default function PlatformGuestHubManager() {
                       return (
                         <div
                           key={hub.id}
-                          className="p-5 rounded-2xl border bg-gray-50/60 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                          className="p-3.5 sm:p-5 rounded-2xl border bg-gray-50/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4"
                         >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2.5 flex-wrap">
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span
-                                className="w-7 h-7 rounded-lg text-white font-black text-xs flex items-center justify-center"
+                                className="w-7 h-7 rounded-lg text-white font-black text-xs flex items-center justify-center shrink-0"
                                 style={{
                                   backgroundColor:
                                     hub.branding?.primaryColor || '#2563eb',
@@ -250,14 +250,14 @@ export default function PlatformGuestHubManager() {
                               >
                                 {hub.branding?.monogram || 'GH'}
                               </span>
-                              <h3 className="font-black text-base text-gray-900">
+                              <h3 className="font-black text-sm sm:text-base text-gray-900 break-words">
                                 {hub.branding?.hotelName || prop?.name || 'Hotel'}
                               </h3>
-                              <span className="px-2 py-0.5 rounded bg-white border font-mono text-[11px] text-gray-600">
+                              <span className="px-2 py-0.5 rounded bg-white border font-mono text-[10px] sm:text-[11px] text-gray-600 break-all">
                                 {hub.slug}
                               </span>
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                                   isPaused
                                     ? 'bg-amber-100 text-amber-800'
                                     : 'bg-emerald-100 text-emerald-800'
@@ -266,7 +266,7 @@ export default function PlatformGuestHubManager() {
                                 {hub.hub_status}
                               </span>
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                                   hub.subscription_status === 'active'
                                     ? 'bg-blue-100 text-blue-800'
                                     : 'bg-gray-200 text-gray-700'
@@ -276,25 +276,25 @@ export default function PlatformGuestHubManager() {
                               </span>
                             </div>
 
-                            <p className="text-xs text-gray-500 font-medium">
+                            <p className="text-xs text-gray-500 font-medium leading-relaxed">
                               City: <strong>{hub.branding?.city || prop?.city || '—'}</strong> ·
                               Rooms: <strong>{roomCount} / {hub.paid_rooms_limit} paid</strong> ·
                               Total Requests: <strong>{reqCount}</strong>
                             </p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                             <Link
                               href={`/dashboard/owner?tab=guest-hub&propertyId=${hub.property_id}`}
-                              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-1.5"
+                              className="px-3 sm:px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center gap-1.5"
                             >
-                              <ExternalLink className="w-3.5 h-3.5" /> Open Back End
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" /> Open Back End
                             </Link>
 
                             <Link
                               href={`/staff?propertyId=${hub.property_id}`}
                               target="_blank"
-                              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-black flex items-center gap-1.5"
+                              className="px-3 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-black flex items-center justify-center gap-1.5"
                             >
                               Staff Screen
                             </Link>
@@ -310,7 +310,7 @@ export default function PlatformGuestHubManager() {
                                   })
                                   loadOverview()
                                 }}
-                                className="rounded-xl text-xs font-bold text-emerald-700 border-emerald-200 gap-1"
+                                className="w-full sm:w-auto rounded-xl text-xs font-bold text-emerald-700 border-emerald-200 gap-1"
                               >
                                 <PlayCircle className="w-3.5 h-3.5" /> Resume
                               </Button>
@@ -325,7 +325,7 @@ export default function PlatformGuestHubManager() {
                                   })
                                   loadOverview()
                                 }}
-                                className="rounded-xl text-xs font-bold text-amber-700 border-amber-200 gap-1"
+                                className="w-full sm:w-auto rounded-xl text-xs font-bold text-amber-700 border-amber-200 gap-1"
                               >
                                 <PauseCircle className="w-3.5 h-3.5" /> Pause
                               </Button>
@@ -345,10 +345,11 @@ export default function PlatformGuestHubManager() {
                                   loadOverview()
                                 }
                               }}
-                              className="p-2 text-gray-400 hover:text-red-600"
+                              className="p-2 rounded-xl border border-gray-200 sm:border-transparent bg-white sm:bg-transparent text-gray-400 hover:text-red-600 flex items-center justify-center gap-1 text-xs font-bold"
                               title="Remove Hotel"
                             >
                               <Trash2 className="w-4 h-4" />
+                              <span className="sm:hidden">Remove</span>
                             </button>
                           </div>
                         </div>
@@ -362,7 +363,7 @@ export default function PlatformGuestHubManager() {
           {/* TAB 2: ONBOARD A HOTEL */}
           {tab === 'onboard' && (
             <form onSubmit={handleOnboardSubmit} className="space-y-5 max-w-3xl">
-              <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 p-4 rounded-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/70 border border-blue-100 p-4 rounded-2xl">
                 <div>
                   <p className="text-xs font-black text-blue-950">
                     Pilot Quick-Fill Available
@@ -375,7 +376,7 @@ export default function PlatformGuestHubManager() {
                   type="button"
                   size="sm"
                   onClick={prefillMadhureelaPilot}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl gap-1.5"
+                  className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl gap-1.5 shrink-0"
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Fill Madhureela Holiday Home
                 </Button>
@@ -484,7 +485,7 @@ export default function PlatformGuestHubManager() {
                 <Label className="text-xs font-bold block mb-2">
                   Services to Switch On
                 </Label>
-                <div className="flex flex-wrap gap-3">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
                   {ALL_SERVICES.map((srv) => (
                     <label
                       key={srv.id}
@@ -500,7 +501,7 @@ export default function PlatformGuestHubManager() {
                           })
                         }
                       />
-                      {srv.label}
+                      <span className="truncate">{srv.label}</span>
                     </label>
                   ))}
                 </div>
@@ -557,7 +558,7 @@ export default function PlatformGuestHubManager() {
               <Button
                 type="submit"
                 disabled={onboarding}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl px-8 h-11"
+                className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl px-5 sm:px-8 h-auto min-h-[44px] py-3 whitespace-normal text-center text-xs sm:text-sm"
               >
                 {onboarding
                   ? 'Onboarding Hotel...'

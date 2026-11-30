@@ -19,14 +19,14 @@ export default function PayoutActions({ requestId }: { requestId: string }) {
   }
 
   return (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-2 w-full sm:w-auto">
       <Button 
         type="button" 
         variant="ghost" 
         size="sm" 
         disabled={isPending}
         onClick={() => handleAction('reject')}
-        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+        className="flex-1 sm:flex-none text-red-600 hover:text-red-700 hover:bg-red-50 border border-red-100 sm:border-transparent h-9 sm:h-8"
       >
         Reject
       </Button>
@@ -35,7 +35,7 @@ export default function PayoutActions({ requestId }: { requestId: string }) {
         size="sm" 
         disabled={isPending}
         onClick={() => handleAction('approve')}
-        className="bg-green-600 hover:bg-green-700 text-white"
+        className="flex-1 sm:flex-none bg-green-600 hover:bg-green-700 text-white h-9 sm:h-8"
       >
         {isPending ? '...' : 'Mark Paid'}
       </Button>

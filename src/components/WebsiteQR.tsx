@@ -266,10 +266,10 @@ export default function WebsiteQR() {
   if (!origin) return null
 
   return (
-    <div className="bg-white border-2 border-blue-50 rounded-[2.5rem] p-8 shadow-2xl flex flex-col items-center gap-8 w-full max-w-sm relative overflow-hidden group">
-      <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-bl-full -mr-16 -mt-16 transition-all group-hover:scale-110"></div>
+    <div className="bg-white border-2 border-blue-50 rounded-2xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-xl sm:shadow-2xl flex flex-col items-center gap-5 sm:gap-8 w-full max-w-full sm:max-w-sm relative overflow-hidden group">
+      <div className="absolute top-0 right-0 w-24 h-24 sm:w-32 sm:h-32 bg-blue-50 rounded-bl-full -mr-12 -mt-12 sm:-mr-16 sm:-mt-16 transition-all group-hover:scale-110"></div>
       
-      <div className="flex items-center justify-between w-full border-b border-gray-100 pb-6 relative z-10">
+      <div className="flex items-center justify-between w-full border-b border-gray-100 pb-4 sm:pb-6 relative z-10">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl shadow-lg shadow-blue-100">
             <Globe className="w-5 h-5 text-white" />
@@ -283,7 +283,7 @@ export default function WebsiteQR() {
       
       <div 
         ref={printRef} 
-        className="p-6 bg-white rounded-[2rem] border-2 border-blue-100 shadow-xl flex items-center justify-center relative z-10"
+        className="p-4 sm:p-6 bg-white rounded-2xl sm:rounded-[2rem] border-2 border-blue-100 shadow-lg sm:shadow-xl flex items-center justify-center relative z-10 max-w-full [&_canvas]:max-w-full [&_canvas]:h-auto"
       >
         <QRCodeCanvas
           value={websiteUrl}

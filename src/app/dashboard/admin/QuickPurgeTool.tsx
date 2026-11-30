@@ -43,15 +43,15 @@ export default function QuickPurgeTool() {
   }
 
   return (
-    <div className="bg-red-50/50 border border-red-100 rounded-2xl p-4 mb-6">
-      <div className="flex items-center gap-2 mb-2">
-        <AlertTriangle className="w-4 h-4 text-red-600" />
-        <h4 className="text-xs font-black uppercase text-red-900 tracking-wider">Purge & Reset Owner Account</h4>
+    <div className="bg-red-50/50 border border-red-100 rounded-2xl p-3.5 sm:p-4 mb-5 sm:mb-6">
+      <div className="flex items-center gap-2 mb-1.5 sm:mb-2">
+        <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+        <h4 className="text-xs font-black uppercase text-red-900 tracking-wider">Purge &amp; Reset Owner Account</h4>
       </div>
-      <p className="text-xs text-gray-500 mb-3">
+      <p className="text-xs text-gray-500 mb-3 leading-relaxed break-words">
         Permanently remove an email from Supabase Auth (<code className="font-mono text-red-700 bg-red-100/50 px-1 py-0.5 rounded">auth.users</code>), <code className="font-mono text-red-700 bg-red-100/50 px-1 py-0.5 rounded">owners</code>, properties, subscriptions, and payments to allow recreating the account completely fresh.
       </p>
-      <form onSubmit={handlePurge} className="flex flex-col sm:flex-row gap-2 max-w-md">
+      <form onSubmit={handlePurge} className="flex flex-col sm:flex-row gap-2 w-full sm:max-w-md">
         <Input
           type="email"
           placeholder="e.g. langikishor068@gmail.com"
@@ -63,18 +63,18 @@ export default function QuickPurgeTool() {
         <Button
           type="submit"
           disabled={loading}
-          className="h-10 px-4 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-sm whitespace-nowrap"
+          className="w-full sm:w-auto h-10 px-4 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-sm whitespace-nowrap"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1.5" />}
           Purge Account
         </Button>
       </form>
       {status && (
-        <div className={`mt-3 text-xs font-bold p-2.5 rounded-lg border flex items-center gap-2 ${
+        <div className={`mt-3 text-xs font-bold p-2.5 rounded-lg border flex items-start gap-2 break-words ${
           status.success ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'
         }`}>
-          {status.success ? <CheckCircle className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-          {status.message}
+          {status.success ? <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
+          <span>{status.message}</span>
         </div>
       )}
     </div>

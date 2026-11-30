@@ -4,7 +4,8 @@ import { useEffect, useState, useRef } from 'react'
 import { format } from 'date-fns'
 import Link from 'next/link'
 import Image from 'next/image'
-import { useRouter, usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useAppRouter } from '@/components/navigation/NavigationProvider'
 import { logClick, createBookingOrder, confirmBooking } from './actions'
 import Script from 'next/script'
 import { Button } from '@/components/ui/button'
@@ -53,7 +54,7 @@ export default function PropertyDetailClient({
   initialGuests: string | null,
   isLoggedIn: boolean
 }) {
-  const router = useRouter()
+  const router = useAppRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -420,7 +421,7 @@ export default function PropertyDetailClient({
         )}
 
         <div className="flex flex-col sm:flex-row gap-3 w-full">
-          <Button onClick={() => window.location.href='/guest'} variant="outline" className="flex-1 h-12 rounded-xl font-bold">
+          <Button onClick={() => router.push('/guest')} variant="outline" className="flex-1 h-12 rounded-xl font-bold">
             Browse More
           </Button>
           <Button onClick={() => window.print()} className="flex-1 h-12 rounded-xl font-bold bg-green-600 hover:bg-green-700">
@@ -599,7 +600,7 @@ export default function PropertyDetailClient({
                 <p className="text-sm text-gray-600">You need to be logged in to make a reservation.</p>
               </div>
               <Button 
-                onClick={() => window.location.href=`/login?role=guest&next=/guest/property/${property.id}`}
+                onClick={() => router.push(`/login?role=guest&next=/guest/property/${property.id}`)}
                 className="w-full bg-blue-600 hover:bg-blue-700 h-12 text-lg shadow-md"
               >
                 Login to Book

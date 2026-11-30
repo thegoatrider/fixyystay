@@ -76,38 +76,38 @@ export default async function ManagePropertyPage({ params }: { params: Promise<{
   const cleanPhone = ownerPhone ? ownerPhone.replace(/\D/g, '') : null
 
   return (
-    <div className="max-w-6xl mx-auto flex flex-col gap-8">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard/admin" className="text-gray-500 hover:text-gray-900 transition-colors">
+    <div className="max-w-6xl mx-auto flex flex-col gap-5 sm:gap-8">
+      <div className="flex items-center gap-3 sm:gap-4">
+        <Link href="/dashboard/admin" className="text-gray-500 hover:text-gray-900 transition-colors p-1 -ml-1">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="text-3xl font-bold tracking-tight">Manage Property</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Manage Property</h1>
       </div>
 
       {!property.approved && (
-        <div className={`border rounded-3xl p-6 flex flex-col sm:flex-row gap-6 justify-between items-center shadow-sm ${
+        <div className={`border rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:gap-6 justify-between items-start sm:items-center shadow-sm ${
           isOwnerPaid ? 'bg-orange-50 border-orange-200 text-orange-950' : 'bg-amber-50 border-amber-200 text-amber-950'
         }`}>
-          <div className="flex items-center gap-4">
-            <AlertCircle className={`w-8 h-8 flex-shrink-0 ${isOwnerPaid ? 'text-orange-500' : 'text-amber-600'}`} />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold">This property is pending approval</h2>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+          <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+            <AlertCircle className={`w-7 h-7 sm:w-8 sm:h-8 flex-shrink-0 mt-0.5 sm:mt-0 ${isOwnerPaid ? 'text-orange-500' : 'text-amber-600'}`} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold leading-tight">This property is pending approval</h2>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                   isOwnerPaid ? 'text-green-700 bg-green-100 border border-green-200' : 'text-amber-700 bg-amber-100 border border-amber-200'
                 }`}>
                   {isOwnerPaid ? '✓ Subscription Active' : '⏳ Payment Pending / Offline'}
                 </span>
               </div>
-              <p className="text-sm opacity-85 mt-0.5">
+              <p className="text-xs sm:text-sm opacity-85 mt-1">
                 {isOwnerPaid 
                   ? 'Review the images and details below before approving.' 
                   : 'Notice: Property owner does not have an active subscription. An active subscription is required before approval.'}
               </p>
               {ownerPhone ? (
-                <div className="flex items-center gap-3 mt-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-2 text-xs sm:text-sm">
                   <a href={`tel:${ownerPhone}`} className="font-bold hover:underline flex items-center gap-1.5">
-                    <Phone className="w-4 h-4 text-orange-600" />
+                    <Phone className="w-4 h-4 text-orange-600 shrink-0" />
                     {ownerPhone}
                   </a>
                   {cleanPhone && (
@@ -126,24 +126,26 @@ export default async function ManagePropertyPage({ params }: { params: Promise<{
               )}
             </div>
           </div>
-          <div className="w-full sm:w-auto min-w-[200px] flex gap-2">
-            <DeletePropertyButton propertyId={property.id} propertyName={property.name} />
-            <PropertyApprovalActions propertyId={property.id} />
+          <div className="w-full sm:w-auto sm:min-w-[200px] flex flex-col sm:flex-row gap-2">
+            <div className="flex-1 order-1 sm:order-2">
+              <PropertyApprovalActions propertyId={property.id} />
+            </div>
+            <DeletePropertyButton propertyId={property.id} propertyName={property.name} className="w-full sm:w-auto order-2 sm:order-1 h-9" />
           </div>
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-8">
-          <div className="bg-white rounded-3xl border shadow-sm p-6 md:p-8">
-            <div className="mb-6 pb-6 border-b flex justify-between items-center">
-              <div className="flex flex-col gap-1">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
+        <div className="lg:col-span-2 space-y-6 sm:space-y-8 min-w-0">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border shadow-sm p-4 sm:p-6 md:p-8">
+            <div className="mb-5 sm:mb-6 pb-5 sm:pb-6 border-b flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+              <div className="flex flex-col gap-1 min-w-0">
                 <div className="text-xs font-black text-gray-400 uppercase tracking-widest">Business Partner</div>
-                <div className="text-xl font-bold text-blue-600">{property.owners?.name || 'Unknown Owner'}</div>
+                <div className="text-lg sm:text-xl font-bold text-blue-600 truncate">{property.owners?.name || 'Unknown Owner'}</div>
                 {ownerPhone ? (
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
                     <a href={`tel:${ownerPhone}`} className="text-xs font-bold text-gray-800 hover:text-blue-600 flex items-center gap-1">
-                      <Phone className="w-3.5 h-3.5 text-blue-500" />
+                      <Phone className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                       {ownerPhone}
                     </a>
                     {cleanPhone && (
@@ -161,9 +163,9 @@ export default async function ManagePropertyPage({ params }: { params: Promise<{
                   <span className="text-xs text-red-500 font-semibold mt-1">⚠️ No phone number provided</span>
                 )}
               </div>
-              <div className="text-right">
+              <div className="sm:text-right shrink-0">
                  <div className="text-xs font-black text-gray-400 uppercase tracking-widest">Property ID</div>
-                 <div className="text-sm font-mono font-bold bg-gray-100 px-2 py-1 rounded mt-1">{property.uid}</div>
+                 <div className="inline-block text-sm font-mono font-bold bg-gray-100 px-2 py-1 rounded mt-1">{property.uid}</div>
               </div>
             </div>
 
@@ -175,13 +177,13 @@ export default async function ManagePropertyPage({ params }: { params: Promise<{
           </div>
         </div>
 
-        <div className="lg:col-span-1 border-l lg:pl-8 space-y-8">
+        <div className="lg:col-span-1 lg:border-l lg:pl-8 space-y-6 sm:space-y-8 flex flex-col items-center lg:items-stretch">
           <GuestCheckinQR propertyId={property.id} propertyName={property.name} />
           
-          <div className="bg-indigo-600 rounded-3xl p-8 text-white shadow-xl relative overflow-hidden">
-             <div className="absolute -right-8 -bottom-8 opacity-10 rotate-12 font-black text-9xl">FIX</div>
-             <h3 className="text-xl font-black mb-2 relative z-10">Admin Control</h3>
-             <p className="text-indigo-100 text-sm relative z-10 leading-relaxed font-medium mb-4">
+          <div className="bg-indigo-600 rounded-2xl sm:rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden w-full">
+             <div className="absolute -right-8 -bottom-8 opacity-10 rotate-12 font-black text-8xl sm:text-9xl">FIX</div>
+             <h3 className="text-lg sm:text-xl font-black mb-2 relative z-10">Admin Control</h3>
+             <p className="text-indigo-100 text-xs sm:text-sm relative z-10 leading-relaxed font-medium mb-4">
                The QR code on the left is property-specific. Once printed and placed at the reception, guests can check-in without manual entry by the owner.
              </p>
              <div className="text-xs font-bold bg-white/10 px-3 py-2 rounded-lg border border-white/10 relative z-10 italic">

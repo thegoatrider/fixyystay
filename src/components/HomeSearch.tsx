@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useAppRouter } from '@/components/navigation/NavigationProvider'
 import { format } from 'date-fns'
 import { DateRange } from 'react-day-picker'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { Calendar as CalendarIcon, Users, X } from 'lucide-react'
 
 export function HomeSearch({ selectedCity = 'Alibag' }: { selectedCity?: string }) {
-  const router = useRouter()
+  const router = useAppRouter()
   const [range, setRange] = useState<DateRange | undefined>({ from: undefined, to: undefined })
   const [guests, setGuests] = useState('2')
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)

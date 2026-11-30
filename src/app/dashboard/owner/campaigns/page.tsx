@@ -6,6 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Plus, Users, Send, AlertCircle, BarChart } from 'lucide-react';
 import Link from 'next/link';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function CampaignsOverviewPage() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
@@ -83,7 +84,17 @@ export default function CampaignsOverviewPage() {
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Loading campaigns...</div>
+            <div className="p-6 space-y-4" role="status" aria-busy="true" aria-label="Loading campaigns">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-4 py-2 border-b border-white/5 last:border-b-0">
+                  <Skeleton tone="dark" className="h-4 w-44" />
+                  <Skeleton tone="dark" className="h-6 w-20 rounded-full" />
+                  <Skeleton tone="dark" className="h-4 w-12" />
+                  <Skeleton tone="dark" className="h-4 w-12" />
+                  <Skeleton tone="dark" className="h-4 w-24" />
+                </div>
+              ))}
+            </div>
           ) : campaigns.length === 0 ? (
             <div className="p-12 text-center flex flex-col items-center">
               <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center text-gray-400 mb-4">

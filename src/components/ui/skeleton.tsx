@@ -1,12 +1,24 @@
 import { cn } from "@/lib/utils"
 
+interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
+  tone?: "light" | "dark"
+}
+
 function Skeleton({
   className,
+  tone = "light",
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: SkeletonProps) {
   return (
     <div
-      className={cn("animate-pulse rounded-md bg-muted", className)}
+      aria-hidden="true"
+      className={cn(
+        "rounded-md skeleton-shimmer",
+        tone === "dark"
+          ? "bg-white/10 skeleton-shimmer-dark"
+          : "bg-gray-200/85",
+        className
+      )}
       {...props}
     />
   )

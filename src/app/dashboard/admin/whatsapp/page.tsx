@@ -59,7 +59,7 @@ export default function WhatsAppOnboardingPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto py-8">
+    <div className="max-w-3xl mx-auto py-4 sm:py-8">
       <Card className="border border-white/10 bg-black/40 backdrop-blur-xl">
         <CardHeader>
           <CardTitle>WhatsApp Onboarding</CardTitle>
@@ -92,7 +92,7 @@ export default function WhatsAppOnboardingPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>WhatsApp Phone Number</Label>
                 <Input 

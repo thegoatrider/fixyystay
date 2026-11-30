@@ -285,7 +285,7 @@ export default function AdminSupportMessagesPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] bg-white rounded-2xl shadow-sm border overflow-hidden mt-2 md:mt-6">
+    <div className="flex h-[calc(100dvh-11.5rem)] sm:h-[calc(100dvh-12rem)] md:h-[calc(100vh-8rem)] bg-white rounded-2xl shadow-sm border overflow-hidden mt-1 md:mt-6">
       {/* Sidebar - Owners List */}
       <div
         className={`w-full md:w-1/3 border-r flex flex-col bg-gray-50 ${
@@ -385,14 +385,14 @@ export default function AdminSupportMessagesPage() {
         {isBroadcastMode ? (
           /* Admin Broadcast Control Panel */
           <>
-            <div className="p-4 border-b flex items-center justify-between bg-gradient-to-r from-indigo-900 to-indigo-800 text-white shadow-md z-10">
-              <div className="flex items-center gap-3">
-                <div className="bg-white/10 p-2 rounded-xl text-white">
-                  <Megaphone className="w-6 h-6 animate-pulse" />
+            <div className="p-3.5 sm:p-4 border-b flex items-center justify-between gap-2 bg-gradient-to-r from-indigo-900 to-indigo-800 text-white shadow-md z-10">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="bg-white/10 p-2 rounded-xl text-white shrink-0">
+                  <Megaphone className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse" />
                 </div>
-                <div>
-                  <h3 className="font-extrabold text-lg tracking-tight">Support Broadcast</h3>
-                  <p className="text-xs text-indigo-100 font-medium">
+                <div className="min-w-0">
+                  <h3 className="font-extrabold text-base sm:text-lg tracking-tight truncate">Support Broadcast</h3>
+                  <p className="text-[11px] sm:text-xs text-indigo-100 font-medium truncate">
                     Announce to {selectedOwnerIdsForBroadcast.length} selected owners
                   </p>
                 </div>
@@ -400,7 +400,7 @@ export default function AdminSupportMessagesPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-white hover:bg-white/10 font-bold border border-white/20 rounded-xl cursor-pointer"
+                className="shrink-0 text-white hover:bg-white/10 font-bold border border-white/20 rounded-xl cursor-pointer text-xs"
                 onClick={() => {
                   setIsBroadcastMode(false)
                   setSelectedOwnerIdsForBroadcast([])
@@ -411,7 +411,7 @@ export default function AdminSupportMessagesPage() {
             </div>
 
             {/* Broadcast Form Content */}
-            <div className="flex-1 overflow-y-auto p-6 bg-gray-50/50 space-y-4">
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 bg-gray-50/50 space-y-4">
               <div className="bg-white border rounded-2xl p-4 shadow-sm space-y-3">
                 <div className="flex justify-between items-center">
                   <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">
@@ -565,7 +565,7 @@ export default function AdminSupportMessagesPage() {
                   return (
                     <div key={msg.id || idx} className={`flex ${isAdmin ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[70%] p-3.5 rounded-2xl ${
+                        className={`max-w-[85%] sm:max-w-[70%] p-3 sm:p-3.5 rounded-2xl ${
                           isAdmin
                             ? 'bg-blue-600 text-white rounded-br-sm'
                             : 'bg-white border text-gray-800 rounded-bl-sm shadow-sm'

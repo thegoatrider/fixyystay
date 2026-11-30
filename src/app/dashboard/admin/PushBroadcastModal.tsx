@@ -54,29 +54,29 @@ export default function PushBroadcastModal() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+        className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
       >
-        <Megaphone className="w-3.5 h-3.5" />
+        <Megaphone className="w-3.5 h-3.5 shrink-0" />
         Send Push Broadcast
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-gray-100 relative">
             <button
               onClick={() => setIsOpen(false)}
-              className="absolute top-5 right-5 text-gray-400 hover:text-gray-600 p-1.5 rounded-full hover:bg-gray-100 transition"
+              className="absolute top-4 right-4 sm:top-5 sm:right-5 text-gray-400 hover:text-gray-600 p-1.5 rounded-full hover:bg-gray-100 transition"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl">
-                <Megaphone className="w-6 h-6" />
+            <div className="flex items-center gap-3 mb-4 pr-8">
+              <div className="p-2.5 sm:p-3 bg-blue-50 text-blue-600 rounded-xl sm:rounded-2xl shrink-0">
+                <Megaphone className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <h3 className="text-xl font-black text-gray-900">Send App Push Notification</h3>
-                <p className="text-xs text-gray-400">Dispatch instant heads-up notifications to users' mobile phones</p>
+              <div className="min-w-0">
+                <h3 className="text-lg sm:text-xl font-black text-gray-900 leading-tight">Send App Push Notification</h3>
+                <p className="text-xs text-gray-400">Dispatch instant heads-up notifications to users&apos; mobile phones</p>
               </div>
             </div>
 

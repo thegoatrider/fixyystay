@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import React, { useState, useEffect } from 'react'
 import { createClient } from '@/utils/supabase/client'
+import { useNavigationFeedback } from '@/components/navigation/NavigationProvider'
 
 type OwnerSidebarProps = {
   userEmail?: string
@@ -30,6 +31,7 @@ type OwnerSidebarProps = {
 export default function OwnerSidebar({ userEmail, userRole }: OwnerSidebarProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const { isNavigating, targetPath } = useNavigationFeedback()
   const [activeTab, setActiveTab] = useState<string>(() => searchParams.get('tab') || 'properties')
   const [userName, setUserName] = useState<string>('Owner')
 
@@ -119,7 +121,9 @@ export default function OwnerSidebar({ userEmail, userRole }: OwnerSidebarProps)
     }
   ]
 
-  const isProfileActive = pathname === '/dashboard/owner/profile'
+  const isProfileActive =
+    (isNavigating && targetPath === '/dashboard/owner/profile') ||
+    (!isNavigating && pathname === '/dashboard/owner/profile')
   const isOwnerDashboard = pathname === '/dashboard/owner'
 
   const handleTabClick = (tabId: string) => {
@@ -133,14 +137,14 @@ export default function OwnerSidebar({ userEmail, userRole }: OwnerSidebarProps)
   return (
     <aside className="hidden md:flex flex-col flex-shrink-0 bg-white border-r border-gray-150 h-screen sticky top-0 z-40 transition-all duration-300 md:w-20 lg:w-64 shadow-sm select-none">
       {/* Top: Logo section */}
-      <a href="https://www.fixystays.com" className="p-4 border-b border-gray-100 flex items-center justify-center lg:justify-start gap-3 h-16 hover:opacity-85 transition-opacity">
+      <Link href="/" className="p-4 border-b border-gray-100 flex items-center justify-center lg:justify-start gap-3 h-16 hover:opacity-85 transition-opacity">
         <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-sm shadow-md shadow-blue-200">
           FS
         </div>
         <span className="hidden lg:inline-block font-black text-lg text-blue-600 tracking-tight leading-none italic uppercase">
           Fixy Stays
         </span>
-      </a>
+      </Link>
 
       {/* Navigation Links */}
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto max-h-[calc(100vh-16rem)]">

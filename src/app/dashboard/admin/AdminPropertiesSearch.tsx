@@ -50,11 +50,11 @@ export default function AdminPropertiesSearch({
   return (
     <div className="flex flex-col gap-4">
       {/* Search Bar */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+      <div className="relative w-full sm:max-w-sm">
+        <Search className="absolute left-3 top-3 sm:top-2.5 w-4 h-4 text-gray-400" />
         <Input
           placeholder="Search by name, UID, owner, or phone..."
-          className="pl-9 h-9 text-sm"
+          className="pl-9 h-10 sm:h-9 text-sm bg-white"
           value={query}
           onChange={e => setQuery(e.target.value)}
         />
@@ -147,15 +147,15 @@ export default function AdminPropertiesSearch({
           const phone = prop.helpdesk_number || prop.owners?.phone
           const cleanPhone = phone ? phone.replace(/\D/g, '') : null
           return (
-            <div key={prop.id} className="bg-white border rounded-xl p-4 shadow-sm flex flex-col gap-4">
-              <div className="flex justify-between items-start">
-                <div className="min-w-0">
-                  <h3 className="font-bold text-gray-900 truncate">{prop.name}</h3>
-                  <p className="text-xs text-gray-500 capitalize">{prop.type} • Owner: {prop.owners?.name}</p>
+            <div key={prop.id} className="bg-white border rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col gap-3">
+              <div className="flex justify-between items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-bold text-sm sm:text-base text-gray-900 truncate">{prop.name}</h3>
+                  <p className="text-xs text-gray-500 capitalize truncate">{prop.type} • Owner: {prop.owners?.name}</p>
                   {phone && (
-                    <div className="flex items-center gap-2 mt-1.5">
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       <a href={`tel:${phone}`} className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
-                        <Phone className="w-3.5 h-3.5 text-blue-500" />
+                        <Phone className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                         {phone}
                       </a>
                       {cleanPhone && (
@@ -179,17 +179,17 @@ export default function AdminPropertiesSearch({
                 <FeaturedToggle propertyId={prop.id} featured={!!prop.featured} />
               </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
+            <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-gray-100">
               <Button 
                 variant="outline" 
                 size="sm" 
-                className="flex-1 text-indigo-600 border-indigo-200 hover:bg-indigo-50 h-9 font-bold"
+                className="w-full text-indigo-600 border-indigo-200 hover:bg-indigo-50 h-9 font-bold text-xs"
                 onClick={() => setQrModalProperty(prop)}
               >
                 <QrCode className="w-4 h-4 mr-1" /> QR Code
               </Button>
-              <DeletePropertyButton propertyId={prop.id} propertyName={prop.name} className="flex-1" />
-              <Button asChild variant="outline" size="sm" className="flex-1 text-blue-600 border-blue-200 hover:bg-blue-50 h-9 font-bold">
+              <DeletePropertyButton propertyId={prop.id} propertyName={prop.name} className="w-full h-9 text-xs" />
+              <Button asChild variant="outline" size="sm" className="col-span-2 w-full text-blue-600 border-blue-200 hover:bg-blue-50 h-9 font-bold text-xs">
                 <Link href={`/dashboard/admin/properties/${prop.id}`} prefetch={false}>Manage Details</Link>
               </Button>
             </div>

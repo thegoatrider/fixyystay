@@ -1,9 +1,5 @@
-import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton'
+import { PropertyManageSkeleton } from '@/components/skeletons/PropertyManageSkeleton'
 
 export default function Loading() {
-  return (
-    <div className="w-full">
-      <DashboardSkeleton />
-    </div>
-  )
+  return <PropertyManageSkeleton />
 }
