@@ -11,7 +11,9 @@ async function getAbsoluteOrigin() {
   const reqHeaders = await headers()
   let origin = reqHeaders.get('origin')
   if (!origin) {
-    const host = reqHeaders.get('host') || 'www.fixystays.com'
+    const forwardedHost = reqHeaders.get('x-forwarded-host')
+    const host = forwardedHost || reqHeaders.get('host') || 'www.fixystays.com'
+    const forwardedProto = reqHeaders.get('x-forwarded-proto')
     const isLocal = 
       host.includes('localhost') || 
       host.includes('127.0.0.1') || 
@@ -20,7 +22,7 @@ async function getAbsoluteOrigin() {
       host.startsWith('192.168.') || 
       host.startsWith('10.') || 
       host.startsWith('172.')
-    const protocol = isLocal ? 'http' : 'https'
+    const protocol = forwardedProto || (isLocal ? 'http' : 'https')
     origin = `${protocol}://${host}`
   }
   return origin
@@ -49,9 +51,11 @@ export async function login(formData: FormData) {
   }
 
   const next = formData.get('next') as string || '/'
+  const roleParam = (formData.get('role') as string) || ''
 
   if (error) {
-    redirect(`/login?message=Could not authenticate user&next=${encodeURIComponent(next)}`)
+    const roleQuery = roleParam ? `&role=${encodeURIComponent(roleParam)}` : ''
+    redirect(`/login?message=Could not authenticate user${roleQuery}&next=${encodeURIComponent(next)}`)
   }
 
   // Robustness: Verify and sync role metadata on login
@@ -250,20 +254,115 @@ export async function signInWithGoogle() {
 
 export async function resetPassword(formData: FormData) {
   const supabase = await createClient()
-  const email = formData.get('email') as string
+  const rawEmail = (formData.get('email') as string) || ''
+  const email = rawEmail.trim().toLowerCase()
+  const role = ((formData.get('role') as string) || '').trim()
+  const roleQuery = role ? `&role=${encodeURIComponent(role)}` : ''
   const origin = await getAbsoluteOrigin()
 
   if (!email) {
-    redirect('/login?message=Please enter your email to reset password')
+    redirect(`/forgot-password?message=${encodeURIComponent('Please enter your email to reset password')}${roleQuery}`)
   }
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origin}/auth/callback?next=/dashboard/owner/profile`,
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
   })
 
   if (error) {
-    redirect(`/login?message=${encodeURIComponent(error.message)}`)
+    redirect(`/forgot-password?message=${encodeURIComponent(error.message)}${roleQuery}`)
   }
 
-  redirect('/login?message=Check your email for a reset link')
+  redirect(`/forgot-password?message=${encodeURIComponent('Check your email for a password reset link')}${roleQuery}`)
+}
+
+export async function requestPasswordReset(formData: FormData): Promise<{
+  success?: boolean
+  error?: string
+  email?: string
+}> {
+  const rawEmail = (formData.get('email') as string) || ''
+  const email = rawEmail.trim().toLowerCase()
+
+  if (!email || !email.includes('@')) {
+    return { error: 'Please enter a valid email address.' }
+  }
+
+  const supabase = await createClient()
+  const origin = await getAbsoluteOrigin()
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
+  })
+
+  if (error) {
+    return { error: error.message }
+  }
+
+  return { success: true, email }
+}
+
+export async function completePasswordReset(formData: FormData): Promise<{
+  success?: boolean
+  error?: string
+  redirectTo?: string
+}> {
+  const password = (formData.get('password') as string) || ''
+  const confirmPassword = (formData.get('confirmPassword') as string) || ''
+
+  if (!password || password.length < 6) {
+    return { error: 'Password must be at least 6 characters long.' }
+  }
+
+  if (password !== confirmPassword) {
+    return { error: 'Passwords do not match.' }
+  }
+
+  const supabase = await createClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+
+  if (userError || !user) {
+    return { error: 'Your reset session has expired. Please request a new password reset link.' }
+  }
+
+  const { error } = await supabase.auth.updateUser({ password })
+
+  if (error) {
+    return { error: error.message }
+  }
+
+  // Ensure owner/influencer linkage and role are synced before redirecting
+  const normalizedEmail = user.email ? user.email.toLowerCase().trim() : ''
+  const isSuperAdmin = isSuperAdminUser(user)
+  let role = isSuperAdmin ? 'admin' : getEffectiveUserRole(user)
+
+  if (!isSuperAdmin && normalizedEmail) {
+    const supabaseAdmin = createAdminClient()
+    const { data: owner } = await supabaseAdmin
+      .from('owners')
+      .select('id, user_id')
+      .ilike('email', normalizedEmail)
+      .maybeSingle()
+
+    if (owner) {
+      role = 'owner'
+      if (owner.user_id !== user.id) {
+        await supabaseAdmin.from('owners').update({ user_id: user.id }).eq('id', owner.id)
+      }
+      if (user.user_metadata?.role !== 'owner') {
+        await supabase.auth.updateUser({
+          data: { role: 'owner' },
+        })
+      }
+    }
+  }
+
+  let redirectTo = '/'
+  if (isSuperAdmin || role === 'admin') redirectTo = '/dashboard/admin'
+  else if (role === 'police') redirectTo = '/dashboard/police'
+  else if (role === 'owner') redirectTo = '/dashboard/owner'
+  else if (role === 'influencer') redirectTo = '/dashboard/influencer'
+  else if (role === 'autowala' || role === 'agent') redirectTo = '/dashboard/agent'
+
+  revalidatePath('/', 'layout')
+  return { success: true, redirectTo }
 }

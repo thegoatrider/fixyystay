@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server'
+import type { EmailOtpType } from '@supabase/supabase-js'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  // Standardize default redirect to the home page (/)
-  const next = searchParams.get('next') ?? '/'
+  const tokenHash = searchParams.get('token_hash')
+  const type = searchParams.get('type') as EmailOtpType | null
+  // Standardize default redirect to the home page (/) and guard against open redirects
+  const rawNext = searchParams.get('next') ?? '/'
+  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/'
   const source = searchParams.get('source')
 
   // 1. If request is from the app, return deep link HTML immediately WITHOUT consuming the auth code
@@ -142,17 +146,31 @@ export async function GET(request: Request) {
     )
   }
 
-  // 2. Otherwise, this is either a web login or the second leg inside the WebView app. Perform standard code exchange.
-  if (code) {
+  // 2. Otherwise, perform standard PKCE code exchange or OTP/recovery token_hash verification.
+  if (code || (tokenHash && type)) {
     const supabase = await createClient()
-    const { data: { user }, error: sessionError } = await supabase.auth.exchangeCodeForSession(code)
-    
+    let user = null
+    let sessionError = null
+
+    if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      user = data?.user ?? null
+      sessionError = error
+    } else if (tokenHash && type) {
+      const { data, error } = await supabase.auth.verifyOtp({
+        type,
+        token_hash: tokenHash,
+      })
+      user = data?.user ?? null
+      sessionError = error
+    }
+
     if (!sessionError && user) {
       // 1. Dynamic Role Detection (Highest Priority)
-      const normalizedEmail = user.email ? user.email.toLowerCase() : ''
+      const normalizedEmail = user.email ? user.email.toLowerCase().trim() : ''
       const supabaseAdmin = createAdminClient()
-      const { data: owner } = await supabaseAdmin.from('owners').select('id, user_id').eq('email', normalizedEmail).maybeSingle()
-      const { data: influencer } = await supabaseAdmin.from('influencers').select('id, user_id').eq('email', normalizedEmail).maybeSingle()
+      const { data: owner } = await supabaseAdmin.from('owners').select('id, user_id').ilike('email', normalizedEmail).maybeSingle()
+      const { data: influencer } = await supabaseAdmin.from('influencers').select('id, user_id').ilike('email', normalizedEmail).maybeSingle()
 
       if (owner && owner.user_id !== user.id) {
         const { error: linkErr } = await supabaseAdmin.from('owners').update({ user_id: user.id }).eq('id', owner.id)
@@ -170,19 +188,25 @@ export async function GET(request: Request) {
         role = owner ? 'owner' : (influencer ? 'influencer' : 'guest')
         
         await supabaseAdmin.auth.admin.updateUserById(user.id, {
-          user_metadata: { role }
+          user_metadata: { ...user.user_metadata, role }
         })
       }
 
-      // 2. Redirect based on detected role if next is still home
+      // 2. Redirect to /reset-password for recovery links, or role dashboard if next is still home
       let finalNext = next
-      if (next === '/') {
+      if (type === 'recovery' && finalNext === '/') {
+        finalNext = '/reset-password'
+      } else if (finalNext === '/') {
         if (role === 'owner') finalNext = '/dashboard/owner'
         else if (role === 'influencer') finalNext = '/dashboard/influencer'
       }
 
       return NextResponse.redirect(`${origin}${finalNext}`)
     }
+  }
+
+  if (type === 'recovery' || next.startsWith('/reset-password')) {
+    return NextResponse.redirect(`${origin}/auth/auth-code-error?type=recovery`)
   }
 
   return NextResponse.redirect(`${origin}/auth/auth-code-error`)

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { login, signInWithGoogle, resetPassword } from './actions'
+import { login, signInWithGoogle } from './actions'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,21 +31,22 @@ export default async function LoginPage({ searchParams }: PageProps) {
 
         <form className="flex flex-col w-full justify-center gap-5 text-gray-700">
           <input type="hidden" name="next" value={next} />
+          <input type="hidden" name="role" value={role} />
           
           <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="font-bold">Email</Label>
-            <Input name="email" id="email" placeholder="you@example.com" required className="h-11 rounded-xl bg-gray-50/50 border-gray-200 focus:border-blue-500 transition-colors" />
+            <Input name="email" id="email" type="email" placeholder="you@example.com" required className="h-11 rounded-xl bg-gray-50/50 border-gray-200 focus:border-blue-500 transition-colors" />
           </div>
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="password" className="font-bold">Password</Label>
-              <button 
-                formAction={resetPassword}
+              <Link
+                href={`/forgot-password?role=${encodeURIComponent(role)}`}
                 className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
               >
                 Forgot password?
-              </button>
+              </Link>
             </div>
             <Input
               id="password"
@@ -57,7 +58,7 @@ export default async function LoginPage({ searchParams }: PageProps) {
             />
           </div>
 
-          <Button formAction={login} className="mt-2 w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold shadow-md transition-all">
+          <Button type="submit" formAction={login} className="mt-2 w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold shadow-md transition-all">
             Sign In
           </Button>
         </form>
@@ -102,7 +103,10 @@ export default async function LoginPage({ searchParams }: PageProps) {
         {message && (
           <p className={cn(
             "mt-6 p-4 border rounded-xl text-sm text-center font-medium",
-            message.toLowerCase().includes('check') || message.toLowerCase().includes('created')
+            message.toLowerCase().includes('check') ||
+            message.toLowerCase().includes('created') ||
+            message.toLowerCase().includes('updated') ||
+            message.toLowerCase().includes('sent')
               ? "bg-green-50 text-green-700 border-green-200"
               : "bg-red-50 text-red-600 border-red-200"
           )}>
